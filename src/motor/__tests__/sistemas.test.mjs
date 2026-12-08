@@ -50,7 +50,7 @@ eq("aquecimento: 6×3, 8×3, 8×4, 10×5", [18, 24, 32, 50].map((a) => bombaDoAq
 eq("tubo da hidro: 4 bicos 60, 6 bicos 75", [tubosDoPadrao({ ...DISPS_OBRA }, SIS_PADRAO), tubosDoPadrao({ ...DISPS_OBRA, hidro: 6 }, SIS_PADRAO)], [{ hidro: 60, drenoHidro: 60 }, { hidro: 75, drenoHidro: 75 }]);
 
 console.log("\n— planta manda nos custos —");
-eq("6 bicos na planta: bico, bomba e preço acompanham", (({ q }) => q)(L(novo({ hidro: 6 }), "hidro")) + " " + L(novo({ hidro: 6 }), "bombaHidro").n + " " + L(novo({ hidro: 6 }), "bombaHidro").c, "6 Bomba da hidro 2 CV 1985");
+eq("6 bicos na planta: bico, bomba e preço acompanham", (({ q }) => q)(L(novo({ hidro: 6 }), "hidro")) + " " + L(novo({ hidro: 6 }), "bombaHidro").n + " " + L(novo({ hidro: 6 }), "bombaHidro").c, "6 Bomba da hidro 2 CV 1820");
 eq("sem hidro: bico, ralo e bomba desmarcam juntos", ["hidro", "drenoHidro", "bombaHidro"].map((k) => L(novo({ hidro: 0 }), k).on), [false, false, false]);
 eq("6 LEDs: nicho e caixa acompanham, 1 controladora", ["refletor", "nicho", "caixa", "controladora"].map((k) => L(novo({ refletor: 6 }), k).q), [6, 6, 6, 1]);
 eq("sem LED: tudo da iluminação desmarca", ["refletor", "nicho", "caixa", "controladora"].map((k) => L(novo({ refletor: 0 }), k).on), [false, false, false, false]);
@@ -93,7 +93,7 @@ console.log("\n— preço e nome digitados —");
 const caro = assenta({ ...novo(), items: novo().items.map((i) => (i.pl === "bombaHidro" ? editarItem(i, "c", 2900) : i)) });
 eq("preço da bomba digitado fica", L(caro, "bombaHidro").c, 2900);
 const ida = digita(caro, "hidro", 6), volta = digita(ida, "hidro", 4);
-eq("mudou o modelo: preço do catálogo; voltou: volta o digitado", [L(ida, "bombaHidro").c, L(volta, "bombaHidro").c], [1985, 2900]);
+eq("mudou o modelo: preço do catálogo; voltou: volta o digitado", [L(ida, "bombaHidro").c, L(volta, "bombaHidro").c], [1820, 2900]);
 const outra = assenta({ ...novo(), items: novo().items.map((i) => (i.pl === "bombaHidro" ? editarItem(i, "n", "Bomba Jacuzzi 2cv") : i)) });
 eq("bomba renomeada fica com o nome, mas segue ligada ao sistema", [L(digita(outra, "hidro", 6), "bombaHidro").n, L(digita(outra, "hidro", 0), "bombaHidro").on], ["Bomba Jacuzzi 2cv", false]);
 
