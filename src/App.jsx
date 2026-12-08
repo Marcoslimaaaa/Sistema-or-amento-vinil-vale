@@ -83,6 +83,7 @@ import { parseMoney } from "./services/dinheiro.js";
 import { normalizarConversa } from "./services/conversa.js";
 import { angulosDosCantos } from "./motor/quadrilatero.js";
 import { planoMantaDoOrcamento, quantidadeEfetiva, totalDoOrcamento, condicoesPagamento, formasPagamento, parcelasDaObra, precoMudou, resumoMedidas, medidasParaEstoque } from "./motor/orcamento.js";
+import { filtragemDaPiscina, aplicarFiltroAuto, usarConjunto, editarItem, filtroNoClone, avisoDoFiltro } from "./motor/filtragem.js";
 
 // Firebase config — chaves públicas (visíveis no browser), segurança via Firestore Rules
 const FB_CFG = {
@@ -1189,7 +1190,7 @@ const mkItems=(tipo)=>{
     {id:2,n:"Manta Acrílica 0,6mm",q:1,c:20,m:0,nt:"só chão",on:true,un:"chao"},
     {id:3,n:"Perfil Rígido",q:1,c:20,m:0,nt:"",on:true,un:"ml"},
     {id:15,n:"Kit Flangeamento",q:1,c:39.67,m:0,nt:"Perfil p/ dispositivos",on:true,un:"un"},
-    {id:4,n:"Filtro Império IP60",q:1,c:1586,m:0,nt:"1.0CV",on:true,un:"un"},
+    {id:4,n:"Filtro Império IP60",q:1,c:1586,m:0,nt:"com bomba de 1 CV",on:true,un:"un",auto:"filtro",conj:"ip60"},
     {id:5,n:"Dreno Fundo",q:2,c:74.90,m:0,nt:"Sibrape",on:true,un:"un"},
     {id:6,n:"Disp. Retorno 2pol",q:2,c:22.90,m:0,nt:"",on:true,un:"un"},
     {id:7,n:"Disp. Aspiração 2pol",q:1,c:22.90,m:0,nt:"",on:true,un:"un"},
@@ -1201,7 +1202,7 @@ const mkItems=(tipo)=>{
     {id:2,n:"Manta Acrílica 0,6mm",q:1,c:20,m:0,nt:"só chão",on:true,un:"chao"},
     {id:3,n:"Perfil Rígido",q:1,c:20,m:0,nt:"",on:true,un:"ml"},
     {id:15,n:"Kit Flangeamento",q:1,c:39.67,m:0,nt:"Perfil p/ dispositivos",on:true,un:"un"},
-    {id:4,n:"Filtro Império IP60",q:1,c:1586,m:0,nt:"1.0CV",on:true,un:"un"},
+    {id:4,n:"Filtro Império IP60",q:1,c:1586,m:0,nt:"com bomba de 1 CV",on:true,un:"un",auto:"filtro",conj:"ip60"},
     {id:5,n:"Dreno Fundo",q:2,c:74.90,m:0,nt:"Sibrape",on:true,un:"un"},
     {id:6,n:"Disp. Retorno 2pol",q:2,c:22.90,m:0,nt:"",on:true,un:"un"},
     {id:7,n:"Disp. Aspiração 2pol",q:1,c:22.90,m:0,nt:"",on:true,un:"un"},
@@ -2798,6 +2799,13 @@ export default function App(){
   const inc=items.filter(i=>i.on);
   // Calculate effective quantity based on unit type
   const ar=calcA(pool,spa,wMode,walls,poolFmt,extras,spaType,desenho);
+  // Filtro e bomba acompanham o volume (motor/filtragem.js). Só mexe na linha que
+  // está no automático: orçamento salvo antes de 07/12/2026 não tem essa marca.
+  const filtragem=filtragemDaPiscina(ar);
+  const conjIndicado=filtragem?.conjunto.id;
+  useEffect(()=>{setItems(p=>aplicarFiltroAuto(p,filtragem,CAT))},[conjIndicado,items]);
+  const avFiltro=avisoDoFiltro(items,filtragem);
+  const corFiltro=avFiltro&&{auto:dark?"#4ade80":"#15803d",trocar:dark?"#fbbf24":"#b45309",passou:dark?"#f87171":"#dc2626"}[avFiltro.tipo];
   // Prainha do resumo: só existe quando o formato é "Com prainha" E o comprimento cabe
   // dentro da piscina — mesma condição do calcA. Sem isso a prainha entrava na conta
   // sem aparecer em lugar nenhum, e um orçamento clonado carregava a medida escondida.
@@ -2858,7 +2866,7 @@ export default function App(){
   const effQ=(i)=>quantidadeEfetiva(i,ar,manta);
   const {custo:matC,venda:matS,calculado:tCalc,total}=totalDoOrcamento({items,ar,manta,mo,totOv});
 
-  const ui=(id,f,v)=>setItems(p=>p.map(i=>i.id===id?{...i,[f]:v}:i));
+  const ui=(id,f,v)=>setItems(p=>p.map(i=>i.id===id?editarItem(i,f,v):i));
   const ti=id=>setItems(p=>p.map(i=>i.id===id?{...i,on:!i.on}:i));
   const ri=id=>setItems(p=>p.filter(i=>i.id!==id));
   const addC=pr=>setItems(p=>[...p,{id:Date.now(),n:pr.n,q:1,c:pr.p,m:gM,nt:pr.s,on:true,un:pr.un||"un"}]);
@@ -3021,7 +3029,7 @@ export default function App(){
   const atualizarApp=()=>{window.location.reload()};
   const avisos=<Avisos chunkQuebrado={chunkQuebrado} onAtualizar={atualizarApp} rascunho={view==="editor"?rascunho:null} onRecuperar={()=>recuperarRascunho(rascunho)} onDescartar={descartarRascunho}/>;
 
-  const cloneQ=q=>{const d=q.data;setCl({name:"",phone:"",address:"",city:"",cpf:"",rg:"",email:"",birthday:""});setPool(d.pool);setItems(d.items.map(i=>({...i,id:Date.now()+Math.random()})));setG(d.guar);setCI(d.ci);setPay(d.pay);setTO(d.totOv);setVT(d.vinilT);setST2(d.svcType);const now=new Date();setPN(String(now.getMonth()+1).padStart(2,"0")+"/"+now.getFullYear());setPF(d.poolFmt);setMO(d.mo);setGM(d.gM);setED(d.execDays);setSt(d.stamp||"");setSpa(d.spa||{on:false,length:"2",width:"2",depth:"0.8",side:"top"});setSpaType(d.spaType||{redondo:false,quadrado:true});setWM(d.wMode||"regular");setWalls(d.walls||[]);setExtras(d.extras||[]);setDisps(d.disps||DISPS_PADRAO);setCustomPos(d.customPos||{});setIncludePlanta(d.includePlanta!==undefined?d.includePlanta:true);setIncludeIso(d.includeIso!==undefined?d.includeIso:true);setIsoView(d.isoView||false);setInvertSide(d.invertSide||false);setFlipH(!!d.flipH);setFlipV(!!d.flipV);setDevHeights(d.devHeights||{retorno:"",hidro:"",drenoQuente:"",retornoQuente:""});setRaloQuenteParede(!!d.raloQuenteParede);setDesenho(d.desenho||null);setMantaAproveita(!!d.mantaAproveita);setMaterialPdf(typeof d.materialPdf==="boolean"?d.materialPdf:null);setShowFormaEd(false);setEditingId(null);setAvisoPreco(null);setTab("cliente");setFbMsg("Orçamento clonado! Preencha os dados do cliente.");setTimeout(()=>setFbMsg(""),3000)};
+  const cloneQ=q=>{const d=q.data;setCl({name:"",phone:"",address:"",city:"",cpf:"",rg:"",email:"",birthday:""});setPool(d.pool);setItems(filtroNoClone(d.items.map(i=>({...i,id:Date.now()+Math.random()}))));setG(d.guar);setCI(d.ci);setPay(d.pay);setTO(d.totOv);setVT(d.vinilT);setST2(d.svcType);const now=new Date();setPN(String(now.getMonth()+1).padStart(2,"0")+"/"+now.getFullYear());setPF(d.poolFmt);setMO(d.mo);setGM(d.gM);setED(d.execDays);setSt(d.stamp||"");setSpa(d.spa||{on:false,length:"2",width:"2",depth:"0.8",side:"top"});setSpaType(d.spaType||{redondo:false,quadrado:true});setWM(d.wMode||"regular");setWalls(d.walls||[]);setExtras(d.extras||[]);setDisps(d.disps||DISPS_PADRAO);setCustomPos(d.customPos||{});setIncludePlanta(d.includePlanta!==undefined?d.includePlanta:true);setIncludeIso(d.includeIso!==undefined?d.includeIso:true);setIsoView(d.isoView||false);setInvertSide(d.invertSide||false);setFlipH(!!d.flipH);setFlipV(!!d.flipV);setDevHeights(d.devHeights||{retorno:"",hidro:"",drenoQuente:"",retornoQuente:""});setRaloQuenteParede(!!d.raloQuenteParede);setDesenho(d.desenho||null);setMantaAproveita(!!d.mantaAproveita);setMaterialPdf(typeof d.materialPdf==="boolean"?d.materialPdf:null);setShowFormaEd(false);setEditingId(null);setAvisoPreco(null);setTab("cliente");setFbMsg("Orçamento clonado! Preencha os dados do cliente.");setTimeout(()=>setFbMsg(""),3000)};
   // Excluir apaga do aparelho E da nuvem, sem lixeira. O 🗑 fica colado no
   // "Clonar" e, no celular, um toque errado perdia o orçamento do cliente para
   // sempre — era a única ação destrutiva do sistema sem pergunta (zerar o
@@ -4033,7 +4041,7 @@ export default function App(){
           {items.map(it=>{const eQ=effQ(it);const sell=(it.c||0)*(1+(it.m||0)/100);const lt=eQ*sell;const unLabel=it.un==="m²"?"m²":it.un==="chao"?"chão":it.un==="ml"?"ml":it.un==="solda"?"m solda":"un";const unBg=it.un==="m²"?"#dbeafe":it.un==="chao"?"#d1fae5":it.un==="ml"?"#fef3c7":it.un==="solda"?"#fde8d7":"";const unColor=it.un==="m²"?"#1e40af":it.un==="chao"?"#065f46":it.un==="ml"?"#92400e":it.un==="solda"?"#b45309":"";return(
             <div key={it.id} style={{display:"grid",gridTemplateColumns:"24px 1fr 50px 68px 44px 78px 24px",gap:"3px",padding:"4px 0",borderBottom:`1px solid ${t.cardBorder}`,alignItems:"center",opacity:it.on?1:.35}}>
               <button onClick={()=>ti(it.id)} style={{width:"16px",height:"16px",borderRadius:"3px",border:`2px solid ${it.on?blue:"#cbd5e1"}`,background:it.on?blue:"#fff",color:"#fff",fontSize:"9px",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>{it.on?"✓":""}</button>
-              <div><input value={it.n} onChange={e=>ui(it.id,"n",e.target.value)} style={{border:"none",fontSize:"11px",fontWeight:"600",width:"100%",outline:"none",background:"transparent",color:t.text}}/><div style={{display:"flex",alignItems:"center",gap:"4px"}}><input value={it.nt||""} onChange={e=>ui(it.id,"nt",e.target.value)} placeholder="obs" style={{border:"none",fontSize:"9px",color:t.textMuted,width:"calc(100% - 35px)",outline:"none",fontStyle:"italic",background:"transparent"}}/>{it.un!=="un"&&<span style={{fontSize:"7px",background:unBg,color:unColor,padding:"1px 4px",borderRadius:"3px",fontWeight:"700",whiteSpace:"nowrap"}}>{unLabel}</span>}</div></div>
+              <div><input value={it.n} onChange={e=>ui(it.id,"n",e.target.value)} style={{border:"none",fontSize:"11px",fontWeight:"600",width:"100%",outline:"none",background:"transparent",color:t.text}}/><div style={{display:"flex",alignItems:"center",gap:"4px"}}><input value={it.nt||""} onChange={e=>ui(it.id,"nt",e.target.value)} placeholder="obs" style={{border:"none",fontSize:"9px",color:t.textMuted,width:"calc(100% - 35px)",outline:"none",fontStyle:"italic",background:"transparent"}}/>{it.un!=="un"&&<span style={{fontSize:"7px",background:unBg,color:unColor,padding:"1px 4px",borderRadius:"3px",fontWeight:"700",whiteSpace:"nowrap"}}>{unLabel}</span>}</div>{avFiltro?.id===it.id&&<div style={{fontSize:"9px",lineHeight:1.35,marginTop:"1px",color:corFiltro}}>{avFiltro.texto}{avFiltro.tipo==="trocar"&&<button onClick={()=>setItems(p=>p.map(i=>i.id===it.id?usarConjunto(i,filtragem,CAT):i))} style={{marginLeft:"5px",padding:"1px 7px",border:`1px solid ${corFiltro}`,borderRadius:"4px",background:"transparent",color:corFiltro,fontSize:"9px",fontWeight:"700",cursor:"pointer"}}>Usar</button>}</div>}</div>
               {it.un==="un"?<input value={it.q} onChange={e=>ui(it.id,"q",parseInt(e.target.value)||0)} style={{width:"100%",padding:"2px",border:`1px solid ${t.cardBorder}`,borderRadius:"3px",textAlign:"center",fontSize:"10px",background:t.inputBg,color:t.text}}/>:<div style={{fontSize:"9px",color:blue,fontWeight:"700",textAlign:"center"}}>{eQ.toFixed(1)}</div>}
               <input value={it.c} onChange={e=>ui(it.id,"c",parseFloat(e.target.value)||0)} type="number" step="0.01" style={{width:"100%",padding:"2px",border:`1px solid ${t.cardBorder}`,borderRadius:"3px",textAlign:"right",fontSize:"10px",background:t.inputBg,color:t.text}}/>
               <div style={{display:"flex",alignItems:"center"}}><input value={it.m} onChange={e=>ui(it.id,"m",parseFloat(e.target.value)||0)} style={{width:"28px",padding:"2px",border:`1px solid ${t.cardBorder}`,borderRadius:"3px",textAlign:"center",fontSize:"10px",background:t.inputBg,color:t.text}}/><span style={{fontSize:"8px",color:t.textMuted}}>%</span></div>
