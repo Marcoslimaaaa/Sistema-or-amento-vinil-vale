@@ -37,7 +37,7 @@ const z = { d: DISPS_OBRA, sis: SIS_PADRAO, items: itensObra(), area: 40 };
 eq("catálogo tem as 7 bombas", CAT.map((p) => p.id), ["bhgw75", "bhgw100", "bhgw150", "bhgw200", "bmc33", "bmc75", "bmc100"]);
 eq("planta e custos nascem iguais (efeito não mexe em nada)", ralosDoPadrao(z.d, z.sis) === z.d && itensDaPlanta(z.items = itensObra(), z.d, z.sis, 40, CAT) === z.items, true);
 eq("hidro com 2 ralos próprios e bomba própria", [L(novo(), "hidro").q, L(novo(), "drenoHidro").q, L(novo(), "bombaHidro").n], [4, 2, "Bomba da hidro 1,5 CV"]);
-eq("água quente e cascata vêm desmarcadas", itensObra().filter((i) => !i.on).map((i) => i.pl), ["retornoQuente", "drenoQuente", "bombaQuente", "cascata", "drenoCascata", "bombaCascata"]);
+eq("água quente e cascata vêm desmarcadas", itensObra().filter((i) => !i.on && i.pl).map((i) => i.pl), ["retornoQuente", "drenoQuente", "bombaQuente", "cascata", "drenoCascata", "bombaCascata"]);
 eq("preço das bombas do modelo = catálogo", itensObra().filter((i) => i.auto === "bomba").every((i) => i.c === CAT.find((p) => p.id === i.conj).p), true);
 eq("ids não se repetem nem batem com os da manta armada", (() => { const ids = itensObra().map((i) => i.id); return new Set(ids).size === ids.length && !ids.some((i) => i >= 30 && i <= 32); })(), true);
 

@@ -81,6 +81,7 @@ export function aplicarFiltroAuto(items, f, catalogo) {
  */
 export function editarItem(item, campo, valor) {
   const novo = { ...item, [campo]: valor };
+  if (item.taxa && campo === "c") novo.fixo = item.area || true; // mão de obra digitada (motor/precoBase.js)
   if (!item.auto) return novo;
   if (campo === "n") { delete novo.auto; delete novo.conj; delete novo.manual; delete novo.uso; }
   else if (campo === "c" || campo === "nt") {

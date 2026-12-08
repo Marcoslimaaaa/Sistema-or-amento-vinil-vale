@@ -3,7 +3,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } fro
 import { MessageCircleIcon, FileTextIcon, CheckIcon, DownloadIcon, SendIcon } from "./AnimatedIcons.jsx";
 import { User, Waves, ShoppingCart, ShieldCheck, Wallet, Ruler, FolderOpen, TrendingUp, MessageCircle, Package, FileText, Hammer, Paintbrush, Wrench, Menu, Cloud, RefreshCw, Save, Sun, Moon, Droplets, LogOut } from "lucide-react";
 import { getEstampaByNome } from "./data/estampas.js";
-import { VOPTS, vinilOpt, vinilNome, vinilDesc, opcoesVinil, nomeItemVinil, VINIL_PADRAO } from "./data/vinil.js";
+import { VOPTS, vinilOpt, vinilNome, vinilDesc, opcoesVinil, VINIL_PADRAO } from "./data/vinil.js";
 import FormaEditor, { MiniForma } from "./FormaEditor.jsx";
 import { MODELOS } from "./data/modelos.js";
 import { calcA } from "./motor/areas.js";
@@ -84,6 +84,8 @@ import { normalizarConversa } from "./services/conversa.js";
 import { angulosDosCantos } from "./motor/quadrilatero.js";
 import { planoMantaDoOrcamento, quantidadeEfetiva, totalDoOrcamento, condicoesPagamento, formasPagamento, parcelasDaObra, precoMudou, resumoMedidas, medidasParaEstoque } from "./motor/orcamento.js";
 import { itensObra } from "./data/itensObra.js";
+import { aplicarItensVinil } from "./motor/itensVinil.js";
+import { aplicarMaoDeObra, avisoDePreco, usarPreco } from "./motor/precoBase.js";
 import { SIS_PADRAO, DISPS_OBRA, ralosDoPadrao, demandaNoFiltro, tubosDoPadrao, itensDaPlanta, alternarLinha, quantidadeDaLinha, painelSistemas, paraPadrao } from "./motor/sistemas.js";
 import { filtragemDaPiscina, aplicarFiltroAuto, usarConjunto, editarItem, filtroNoClone, avisoDoFiltro } from "./motor/filtragem.js";
 
@@ -1209,63 +1211,6 @@ const mkItems=(tipo)=>{
   ];
   return itensObra(); // construção: data/itensObra.js
 };
-// ═══ ITENS QUE MUDAM COM A MANTA ARMADA 1,5 mm ═══
-// A manta armada não usa manta acrílica (é forrada no chão sob o vinil comum) e
-// não usa perfil rígido — vai perfil de vulcanização, porque a fixação é soldada.
-// Em compensação entram PVC líquido e cola de contato, que o bolsão não leva.
-const ITENS_ARMADA={
-  // o item do revestimento troca de nome: ACQUALINER e LOCOMOTIVA são marcas do vinil
-  // de bolsão, não da manta armada, e não podem aparecer num orçamento de manta
-  renomeia:{1:{n:"Manta Armada 1,5mm",nt:"Alto padrão · reforçada com trama de poliéster · Estampa à escolha"}},
-  volta:{1:{n:"Vinil ACQUALINER",nt:"Resistência até 32°C · Estampa à escolha"}},
-  remove:[2],                       // Manta Acrílica 0,6mm
-  troca:{3:{id:30,n:"Perfil de Vulcanização",un:"ml",nt:"toda a borda da parede — mesma regra do perfil rígido"}},
-  entram:[
-    {id:31,n:"PVC Líquido",q:1,c:0,m:0,nt:"vedação e acabamento de toda a solda",on:true,un:"solda"},
-    {id:32,n:"Cola de Contato",q:1,c:0,m:0,nt:"",on:true,un:"un"},
-  ],
-};
-/**
- * Ajusta a lista de itens quando o vinil vira manta armada (e desfaz quando volta).
- * Mexe SÓ nos itens afetados — preço e quantidade que o usuário editou nas outras
- * linhas continuam de pé. `vinilT` dá o nome do item do vinil: "Vinil ACQUALINER" ou
- * "Vinil LOCOMOTIVA", conforme a linha escolhida (src/data/vinil.js).
- */
-const aplicarItensVinil=(items,armada,vinilT)=>{
-  const lista=(items||[]).slice();
-  const acha=id=>lista.findIndex(i=>i.id===id);
-  if(armada){
-    for(const [id,novo] of Object.entries(ITENS_ARMADA.renomeia)){
-      const k=acha(Number(id));if(k>=0)lista[k]={...lista[k],...novo};
-    }
-    for(const id of ITENS_ARMADA.remove){const k=acha(id);if(k>=0)lista.splice(k,1);}
-    for(const [de,para] of Object.entries(ITENS_ARMADA.troca)){
-      const k=acha(Number(de));
-      if(k>=0)lista[k]={...lista[k],...para,c:0}; // produto diferente: preço volta a zero
-    }
-    for(const novo of ITENS_ARMADA.entram){
-      if(acha(novo.id)<0){
-        const ref=acha(30);
-        lista.splice(ref>=0?ref+1:lista.length,0,{...novo});
-      }
-    }
-  }else{
-    for(const [id,volta] of Object.entries(ITENS_ARMADA.volta)){
-      const k=acha(Number(id));if(k>=0)lista[k]={...lista[k],...volta,...(Number(id)===1?{n:nomeItemVinil(vinilT)}:{})};
-    }
-    for(const novo of ITENS_ARMADA.entram){const k=acha(novo.id);if(k>=0)lista.splice(k,1);}
-    for(const [de,para] of Object.entries(ITENS_ARMADA.troca)){
-      const k=acha(para.id);
-      if(k>=0)lista[k]={...lista[k],id:Number(de),n:"Perfil Rígido",un:"ml",nt:"",c:20};
-    }
-    if(acha(2)<0){
-      const k=acha(1);
-      lista.splice(k>=0?k+1:0,0,{id:2,n:"Manta Acrílica 0,6mm",q:1,c:20,m:0,nt:"só chão",on:true,un:"chao"});
-    }
-  }
-  return lista;
-};
-
 const mkCI=(tipo)=>{
   if(tipo==="revestimento")return["Água para enchimento / Caminhão pipa"];
   if(tipo==="reforma")return["Materiais de alvenaria e hidráulico","Água para enchimento / Caminhão pipa","Remoção de entulho"];
@@ -2845,7 +2790,10 @@ export default function App(){
   const conjIndicado=filtragem?.conjunto.id;
   useEffect(()=>{setItems(p=>aplicarFiltroAuto(p,filtragem,CAT))},[conjIndicado,items]);
   const avFiltro=avisoDoFiltro(items,filtragem);
-  const corFiltro=avFiltro&&{auto:dark?"#4ade80":"#15803d",trocar:dark?"#fbbf24":"#b45309",dividido:dark?"#fbbf24":"#b45309",passou:dark?"#f87171":"#dc2626"}[avFiltro.tipo];
+  const COR_AVISO={auto:dark?"#4ade80":"#15803d",nota:t.textMuted,trocar:dark?"#fbbf24":"#b45309",dividido:dark?"#fbbf24":"#b45309",passou:dark?"#f87171":"#dc2626"};
+  // Mão de obra da construção acompanha a área até ele digitar um valor (motor/precoBase.js)
+  const areaTotal=ar.invalido?0:parseFloat(ar.tot)||0;
+  useEffect(()=>{setItems(p=>aplicarMaoDeObra(p,areaTotal))},[areaTotal,items]);
   // Na construção, planta e custos são uma coisa só: os ralos próprios seguem a
   // ligação de cada sistema e as linhas de custo seguem a planta. As duas funções
   // devolvem o mesmo objeto quando não há o que mudar, então isto não entra em laço.
@@ -4099,7 +4047,7 @@ export default function App(){
             <React.Fragment key={it.id}>{tituloG&&<div style={{fontSize:"9.5px",fontWeight:"700",color:t.textSec,padding:"11px 0 3px"}}>{tituloG}</div>}
             <div style={{display:"grid",gridTemplateColumns:"24px 1fr 50px 68px 44px 78px 24px",gap:"3px",padding:"4px 0",borderBottom:`1px solid ${t.cardBorder}`,alignItems:"center",opacity:it.on?1:.35}}>
               <button onClick={()=>ti(it.id)} style={{width:"16px",height:"16px",borderRadius:"3px",border:`2px solid ${it.on?blue:"#cbd5e1"}`,background:it.on?blue:"#fff",color:"#fff",fontSize:"9px",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>{it.on?"✓":""}</button>
-              <div><input value={it.n} onChange={e=>ui(it.id,"n",e.target.value)} style={{border:"none",fontSize:"11px",fontWeight:"600",width:"100%",outline:"none",background:"transparent",color:t.text}}/><div style={{display:"flex",alignItems:"center",gap:"4px"}}><input value={it.nt||""} onChange={e=>ui(it.id,"nt",e.target.value)} placeholder="obs" style={{border:"none",fontSize:"9px",color:t.textMuted,width:"calc(100% - 35px)",outline:"none",fontStyle:"italic",background:"transparent"}}/>{it.un!=="un"&&<span style={{fontSize:"7px",background:unBg,color:unColor,padding:"1px 4px",borderRadius:"3px",fontWeight:"700",whiteSpace:"nowrap"}}>{unLabel}</span>}</div>{avFiltro?.id===it.id&&<div style={{fontSize:"9px",lineHeight:1.35,marginTop:"1px",color:corFiltro}}>{avFiltro.texto}{avFiltro.tipo==="trocar"&&<button onClick={()=>setItems(p=>p.map(i=>i.id===it.id?usarConjunto(i,filtragem,CAT):i))} style={{marginLeft:"5px",padding:"1px 7px",border:`1px solid ${corFiltro}`,borderRadius:"4px",background:"transparent",color:corFiltro,fontSize:"9px",fontWeight:"700",cursor:"pointer"}}>Usar</button>}</div>}</div>
+              <div><input value={it.n} onChange={e=>ui(it.id,"n",e.target.value)} style={{border:"none",fontSize:"11px",fontWeight:"600",width:"100%",outline:"none",background:"transparent",color:t.text}}/><div style={{display:"flex",alignItems:"center",gap:"4px"}}><input value={it.nt||""} onChange={e=>ui(it.id,"nt",e.target.value)} placeholder="obs" style={{border:"none",fontSize:"9px",color:t.textMuted,width:"calc(100% - 35px)",outline:"none",fontStyle:"italic",background:"transparent"}}/>{it.un!=="un"&&<span style={{fontSize:"7px",background:unBg,color:unColor,padding:"1px 4px",borderRadius:"3px",fontWeight:"700",whiteSpace:"nowrap"}}>{unLabel}</span>}</div>{(()=>{const av=avFiltro?.id===it.id?avFiltro:avisoDePreco(it,areaTotal);if(!av)return null;const cor=COR_AVISO[av.tipo];return<div style={{fontSize:"9px",lineHeight:1.35,marginTop:"1px",color:cor}}>{av.texto}{(av.valor!==undefined||av.tipo==="trocar")&&<button onClick={()=>setItems(p=>p.map(i=>i.id!==it.id?i:av.valor!==undefined?usarPreco(i,av.valor):usarConjunto(i,filtragem,CAT)))} style={{marginLeft:"5px",padding:"1px 7px",border:`1px solid ${cor}`,borderRadius:"4px",background:"transparent",color:cor,fontSize:"9px",fontWeight:"700",cursor:"pointer"}}>Usar</button>}</div>})()}</div>
               {it.un==="un"?<input value={it.q} onChange={e=>ui(it.id,"q",parseInt(e.target.value)||0)} style={{width:"100%",padding:"2px",border:`1px solid ${t.cardBorder}`,borderRadius:"3px",textAlign:"center",fontSize:"10px",background:t.inputBg,color:t.text}}/>:<div style={{fontSize:"9px",color:blue,fontWeight:"700",textAlign:"center"}}>{eQ.toFixed(1)}</div>}
               <input value={it.c} onChange={e=>ui(it.id,"c",parseFloat(e.target.value)||0)} type="number" step="0.01" style={{width:"100%",padding:"2px",border:`1px solid ${t.cardBorder}`,borderRadius:"3px",textAlign:"right",fontSize:"10px",background:t.inputBg,color:t.text}}/>
               <div style={{display:"flex",alignItems:"center"}}><input value={it.m} onChange={e=>ui(it.id,"m",parseFloat(e.target.value)||0)} style={{width:"28px",padding:"2px",border:`1px solid ${t.cardBorder}`,borderRadius:"3px",textAlign:"center",fontSize:"10px",background:t.inputBg,color:t.text}}/><span style={{fontSize:"8px",color:t.textMuted}}>%</span></div>
