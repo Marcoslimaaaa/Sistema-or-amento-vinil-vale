@@ -297,5 +297,30 @@ export function condicoesPagamento(total, pay) {
     mid: total * midPct / 100,
     bal: total * balPct / 100,
     inst: total / noFee,
+    entPct, midPct, balPct,
   };
+}
+
+/**
+ * Formas de pagamento oferecidas em cada serviço, na ordem em que aparecem.
+ *
+ * Construção (Marcos, 07/12/2026): sem desconto à vista e sem Bitcoin. Ficam o
+ * parcelado da obra, como primeira opção, e o cartão. Os percentuais de Pix e
+ * Bitcoin continuam gravados no orçamento; só deixam de ser oferecidos.
+ */
+export function formasPagamento(svcType) {
+  return svcType === "construcao" ? ["parcelado", "cartao"] : ["pix", "parcelado", "cartao", "btc"];
+}
+
+/**
+ * Parcelas da construção com o momento de cada uma (50% + 30% + 20%).
+ * Orçamento antigo, sem a parcela do meio, continua saindo em duas.
+ */
+export function parcelasDaObra(total, pay) {
+  const c = condicoesPagamento(total, pay);
+  return [
+    { pct: c.entPct, valor: c.ent, quando: "de entrada" },
+    { pct: c.midPct, valor: c.mid, quando: "do meio da obra para a frente" },
+    { pct: c.balPct, valor: c.bal, quando: "no final da obra" },
+  ].filter((p) => p.pct > 0);
 }

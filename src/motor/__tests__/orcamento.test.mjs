@@ -1,6 +1,6 @@
 // Preço do orçamento — a conta única do editor e do PDF.
 // node src/motor/__tests__/orcamento.test.mjs
-import { planoMantaDoOrcamento, quantidadeEfetiva, totalDoOrcamento, condicoesPagamento, spaDaManta, totalDeHoje, precoMudou, resumoMedidas, medidasParaEstoque } from "../orcamento.js";
+import { planoMantaDoOrcamento, quantidadeEfetiva, totalDoOrcamento, condicoesPagamento, formasPagamento, parcelasDaObra, spaDaManta, totalDeHoje, precoMudou, resumoMedidas, medidasParaEstoque } from "../orcamento.js";
 import { calcA } from "../areas.js";
 import { areaCobravelDe } from "../manta.js";
 
@@ -97,6 +97,17 @@ eq("construção: parcela do meio 30%", c3.mid, 24000);
 eq("construção: entrega 20%", c3.bal, 16000);
 eq("construção: as 3 parcelas fecham o total", c3.ent + c3.mid + c3.bal, 80000);
 eq("orçamento antigo sem a parcela do meio: zero", c1.mid, 0);
+// 07/12/2026: construção sem desconto à vista e sem Bitcoin; parcelado primeiro.
+eq("construção oferece só parcelado e cartão, nessa ordem", formasPagamento("construcao"), ["parcelado", "cartao"]);
+eq("revestimento segue com as quatro formas", formasPagamento("revestimento"), ["pix", "parcelado", "cartao", "btc"]);
+eq("reforma segue com as quatro formas", formasPagamento("reforma"), ["pix", "parcelado", "cartao", "btc"]);
+eq("parcelas da obra: 50/30/20 com valor e momento", parcelasDaObra(80000, { entPct: 50, midPct: 30, balPct: 20 }), [
+  { pct: 50, valor: 40000, quando: "de entrada" },
+  { pct: 30, valor: 24000, quando: "do meio da obra para a frente" },
+  { pct: 20, valor: 16000, quando: "no final da obra" },
+]);
+eq("construção antiga sem a parcela do meio sai em duas", parcelasDaObra(1000, { entPct: 50, balPct: 50 }).map((x) => x.pct), [50, 50]);
+eq("entrada 0% não vira linha", parcelasDaObra(1000, { entPct: 0, balPct: 100 }).map((x) => x.pct), [100]);
 
 console.log("\n— preço que mudou desde que foi salvo —");
 const dSalvo = { pool: { length: "6", width: "3", depth: "1.40" }, poolFmt: "Retangular", items: itens, mo: "", totOv: "" };

@@ -27,6 +27,11 @@ const tplPrazo = PADRAO.find(r => r.atalho === "prazo").texto;
 check("resposta de prazo usa a variavel", tplPrazo.includes("{{prazo}}"), true);
 check("prazo do orcamento chega na mensagem", preencher(tplPrazo, lead).includes("25 dias"), true);
 check("prazo padrao quando o orcamento nao define", preencher(tplPrazo, { cN: "Ana" }).includes("20 dias"), true);
+// 07/12/2026: construção é 50/30/20 ou cartão, sem desconto à vista e sem Bitcoin
+const tplObra = PADRAO.find(r => r.atalho === "pagamentoobra").texto;
+check("pagamento da construcao sem pix, desconto ou bitcoin", /pix|desconto|bitcoin|vista/i.test(tplObra), false);
+check("pagamento da construcao traz 50, 30 e 20", ["50%", "30%", "20%"].every(p => tplObra.includes(p)), true);
+check("atalhos nao se repetem", new Set(PADRAO.map(r => r.atalho)).size, PADRAO.length);
 check("todos os padroes tem atalho e texto", PADRAO.every(r => r.atalho && r.texto && r.titulo), true);
 
 console.log(`\n${ok}/${total} casos`);
