@@ -30,7 +30,7 @@
 //   Só sai da piscina e faz a curva para cima. E é eletroduto de 3/4", não o
 //   PVC de 50 mm dos sistemas de água.
 
-import { offsetPoligono, fracaoMaisProxima, caminhoNoContorno, pontoNaFracao, ortogonalizar } from "./formas.js";
+import { offsetPoligono, fracaoMaisProxima, caminhoNoContorno, pontoNaFracao, ortogonalizar, pontoDentro } from "./formas.js";
 
 export const BARRA_M = 6;                    // comprimento comercial da barra
 export const SEM_TUBO = ["nivelador"];       // não gera tubulação
@@ -41,6 +41,7 @@ export const ROTULO_SIS = {
   retorno: "Retorno", aspiracao: "Aspiração", dreno: "Dreno Fundo", skimmer: "Skimmer",
   refletor: "Refletor LED", nivelador: "Nivelador", hidro: "Hidrojet",
   drenoQuente: "Ralo Fundo Á. Quente", retornoQuente: "Retorno Á. Quente",
+  drenoHidro: "Ralo da Hidro", cascata: "Cascata", drenoCascata: "Ralo da Cascata",
 };
 
 /** Comprimento de uma polilinha. */
@@ -71,6 +72,23 @@ export function curvasDoTracado(pts) {
 }
 
 /**
+ * Saída de um par de ralos em ângulo reto com a linha deles, pela parede mais
+ * perto. Sair ao longo da linha passaria por cima de um dos ralos e tiraria o T do
+ * meio: um ralo puxaria mais que o outro (regra do Marcos, 16/11/2026).
+ */
+function saidaReta(meio, linhaEmX, anel) {
+  const anda = s => {
+    for (let k = 0.05; k < 30; k += 0.05) {
+      const p = linhaEmX ? { x: meio.x, y: meio.y + s * k } : { x: meio.x + s * k, y: meio.y };
+      if (!pontoDentro(p, anel)) return { p, k };
+    }
+    return { p: meio, k: Infinity };
+  };
+  const a = anda(1), b = anda(-1);
+  return a.k <= b.k ? a.p : b.p;
+}
+
+/**
  * Monta o ramal de UM sistema e devolve traçado (para desenhar) + material.
  *
  * Tudo em METROS, num referencial único:
@@ -78,8 +96,11 @@ export function curvasDoTracado(pts) {
  *   devs     – [{key,label,x,y,z,floor}]  z medido a partir do fundo
  *   cm       – {x,y} da casa de máquinas;  zCasa – altura da linha de tubo lá
  *   off      – afastamento do ramal em relação à parede (faixa do sistema)
+ *   diam     – tubo em mm; hidro e cascata com bomba própria pedem 60 ou 75
+ *              (motor/sistemas.js, tubosDoPadrao)
+ *   reto     – ralo de piso sai em ângulo reto com a linha dos ralos
  */
-export function ramalSistema({ tipo, devs, contorno, cm, zCasa, off = 0.3, ortho = true }) {
+export function ramalSistema({ tipo, devs, contorno, cm, zCasa, off = 0.3, ortho = true, diam = 50, reto = false }) {
   const vazio = { tipo, bicos: 0, tuboM: 0, curvas: 0, tes: 0, diam: 50, tracado: [], stubs: [] };
   if (SEM_TUBO.includes(tipo) || !devs || devs.length === 0) return vazio;
 
@@ -127,7 +148,7 @@ export function ramalSistema({ tipo, devs, contorno, cm, zCasa, off = 0.3, ortho
     ord.forEach(d => stubs.push([d, d]));
     // saída pelo meio da espinha (equalização) até fora da parede
     const meio = { x: (ord[0].x + ord[ord.length - 1].x) / 2, y: (ord[0].y + ord[ord.length - 1].y) / 2 };
-    const tS = fracaoMaisProxima(anel, meio);
+    const tS = fracaoMaisProxima(anel, reto && n > 1 ? saidaReta(meio, porX, anel) : meio);
     let saida = [meio, pontoNaFracao(anel, tS)];
     if (ortho) saida = ortogonalizar(saida, 0.08);
     tubo += comprimento(saida);
@@ -171,20 +192,17 @@ export function ramalSistema({ tipo, devs, contorno, cm, zCasa, off = 0.3, ortho
   const desnivel = Math.abs((zCasa ?? 0) - zRamal);
   if (desnivel > 0.05) { tubo += desnivel; curvas += 2; }
 
-  return { tipo, bicos: n, tuboM: tubo, curvas, tes, diam: 50, tracado, stubs, zRamal, desnivel };
+  return { tipo, bicos: n, tuboM: tubo, curvas, tes, diam, tracado, stubs, zRamal, desnivel };
 }
 
-/** Junta os sistemas e fecha o total por diâmetro. */
+/** Junta os sistemas e fecha o total por diâmetro: `agua` (50, 60, 75 mm) e o eletroduto do LED. */
 export function totaisHidraulica(porSistema) {
   const lista = Object.values(porSistema).filter(s => s.bicos > 0);
-  const t50 = lista.filter(s => s.diam === 50);
-  const t34 = lista.filter(s => s.diam === 34);
   const soma = (a, f) => a.reduce((s, x) => s + f(x), 0);
-  const tubo50 = soma(t50, s => s.tuboM), tubo34 = soma(t34, s => s.tuboM);
-  return {
-    tubo50, tubo34,
-    barras50: Math.ceil(tubo50 / BARRA_M), barras34: Math.ceil(tubo34 / BARRA_M),
-    curvas50: soma(t50, s => s.curvas), curvas34: soma(t34, s => s.curvas),
-    tes: soma(lista, s => s.tes),
+  const de = diam => {
+    const l = lista.filter(s => s.diam === diam), tubo = soma(l, s => s.tuboM);
+    return { diam, tubo, barras: Math.ceil(tubo / BARRA_M), curvas: soma(l, s => s.curvas), tes: soma(l, s => s.tes) };
   };
+  const agua = [...new Set(lista.map(s => s.diam))].filter(d => d !== 34).sort((x, y) => x - y).map(de);
+  return { agua, led: de(34) };
 }

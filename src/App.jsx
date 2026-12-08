@@ -13,7 +13,7 @@ import { geometriaTriangular, geometriaComBanco } from "./motor/triangular.js";
 import { contornoOitavada, medidasCirculo, bancoMaximoRedondo, erroBancoRedondo, desenhoDoFormato, piscinaDaVista } from "./motor/formatos.js";
 import { calcDesenho, contornoEfetivo, regioesProfundidade, pontoDentro, offsetPoligono, fracaoMaisProxima, caminhoNoContorno, pontoNaFracao, trechosColetor, ortogonalizar, espelharDesenho, encostarNoContorno } from "./motor/formas.js";
 import { ramalSistema, totaisHidraulica, ROTULO_SIS, SEM_TUBO, BARRA_M } from "./motor/hidraulica.js";
-import { retanguloPoli, circuloPoli, contornoComSpa, pontoNoContorno, caixaSpaNorm, bicosSpaNorm } from "./motor/spa.js";
+import { retanguloPoli, circuloPoli, contornoComSpa, pontoNoContorno, caixaSpaNorm, bicosSpaNorm, ralosSpaNorm } from "./motor/spa.js";
 // Aviso de que um arquivo do app não veio do servidor. Quem escuta é o App,
 // que salva o rascunho e oferece o recarregamento — nunca recarrega sozinho.
 export const EVENTO_CHUNK="vv:chunk-error";
@@ -83,6 +83,8 @@ import { parseMoney } from "./services/dinheiro.js";
 import { normalizarConversa } from "./services/conversa.js";
 import { angulosDosCantos } from "./motor/quadrilatero.js";
 import { planoMantaDoOrcamento, quantidadeEfetiva, totalDoOrcamento, condicoesPagamento, formasPagamento, parcelasDaObra, precoMudou, resumoMedidas, medidasParaEstoque } from "./motor/orcamento.js";
+import { itensObra } from "./data/itensObra.js";
+import { SIS_PADRAO, DISPS_OBRA, ralosDoPadrao, demandaNoFiltro, tubosDoPadrao, itensDaPlanta, alternarLinha, quantidadeDaLinha, painelSistemas, paraPadrao } from "./motor/sistemas.js";
 import { filtragemDaPiscina, aplicarFiltroAuto, usarConjunto, editarItem, filtroNoClone, avisoDoFiltro } from "./motor/filtragem.js";
 
 // Firebase config — chaves públicas (visíveis no browser), segurança via Firestore Rules
@@ -270,6 +272,9 @@ const CAT=[
   {id:"pR",c:"Perfis",n:"Perfil Rígido",s:"R$20,00/ml",p:20,un:"ml"},{id:"pF",c:"Perfis",n:"Perfil Flangeamento",s:"R$119/3m = R$39,67/m",p:39.67,un:"ml"},
   {id:"ip20",c:"Filtros",n:"Filtro Império IP20",s:"1/3CV,28m³",p:890,un:"un"},{id:"ip30",c:"Filtros",n:"Filtro Império IP30",s:"1/3CV,28m³",p:920,un:"un"},{id:"ip40",c:"Filtros",n:"Filtro Império IP40",s:"1/2CV,44m³",p:990,un:"un"},{id:"ip50",c:"Filtros",n:"Filtro Império IP50",s:"3/4CV,68m³",p:1307,un:"un"},{id:"ip60",c:"Filtros",n:"Filtro Império IP60",s:"1.0CV,104m³",p:1586,un:"un"},
   {id:"f35",c:"Filtros",n:"Filtro Nautilus F350P",s:"1/3CV,29m³",p:1298.47,un:"un"},{id:"f45",c:"Filtros",n:"Filtro Nautilus F450P",s:"1/2CV,52m³",p:1388.07,un:"un"},{id:"f55",c:"Filtros",n:"Filtro Nautilus F550P",s:"3/4CV,76m³",p:1689.99,un:"un"},{id:"f65",c:"Filtros",n:"Filtro Nautilus F650P",s:"1.0CV,100m³",p:1990.41,un:"un"},{id:"v70",c:"Filtros",n:"Filtro Veico V70",s:"1.25CV,112m³",p:2298,un:"un"},
+  // Preços de 07/12/2026: BHGW na Ricardo Bombas (220 V mono), BMC-33 e 75 na Globaltech, BMC-100 no Mercado Livre (06/08)
+  {id:"bhgw75",c:"Bombas",n:"Bomba Hidro Sodramar BHGW 75",s:"3/4CV, até 2 bicos",p:1085,un:"un"},{id:"bhgw100",c:"Bombas",n:"Bomba Hidro Sodramar BHGW 100",s:"1CV, até 3 bicos",p:1210,un:"un"},{id:"bhgw150",c:"Bombas",n:"Bomba Hidro Sodramar BHGW 150",s:"1,5CV, até 5 bicos",p:1835,un:"un"},{id:"bhgw200",c:"Bombas",n:"Bomba Hidro Sodramar BHGW 200",s:"2CV, até 6 bicos",p:1985,un:"un"},
+  {id:"bmc33",c:"Bombas",n:"Bomba Sodramar BMC-33",s:"1/3CV c/ pré-filtro",p:779,un:"un"},{id:"bmc75",c:"Bombas",n:"Bomba Sodramar BMC-75",s:"3/4CV c/ pré-filtro",p:956.20,un:"un"},{id:"bmc100",c:"Bombas",n:"Bomba Sodramar BMC-100",s:"1CV c/ pré-filtro",p:1346.70,un:"un"},
   {id:"asp",c:"Dispositivos",n:"Disp. Aspiração 2pol",s:"50/60mm",p:22.90,un:"un"},{id:"niv",c:"Dispositivos",n:"Disp. Nível 2pol",s:"50/60mm",p:22.90,un:"un"},{id:"ret",c:"Dispositivos",n:"Disp. Retorno 2pol",s:"6m³/h",p:22.90,un:"un"},{id:"hid",c:"Dispositivos",n:"Disp. Hidro 2pol",s:"3m³/h",p:39.90,un:"un"},
   {id:"nP",c:"Dispositivos",n:"Nicho LED Premium",s:"50/60mm",p:17.90,un:"un"},{id:"nS",c:"Dispositivos",n:"Nicho LED Summer's",s:"50/60mm",p:21.90,un:"un"},
   {id:"dS",c:"Dispositivos",n:"Dreno Fundo Sibrape",s:"Sucção",p:74.90,un:"un"},{id:"dF",c:"Dispositivos",n:"Dreno Fundo Fluidra",s:"Sucção",p:69.90,un:"un"},
@@ -282,7 +287,7 @@ const CAT=[
 ];
 // un: "m²" = custo por m² (usa área total), "ml" = custo por metro linear (usa perímetro), "un" = custo unitário
 
-const SYSTEMS=["dreno","aspiracao","skimmer","retorno","hidro","drenoQuente","retornoQuente","refletor"];
+const SYSTEMS=["dreno","aspiracao","skimmer","retorno","hidro","drenoHidro","drenoQuente","retornoQuente","cascata","drenoCascata","refletor"];
 // Aquecimento: circuito próprio, com anel de tubulação separado dos sistemas frios.
 // Por padrão os dois ficam a 30 cm acima do chão da piscina.
 const ALTURA_QUENTE=0.30;
@@ -291,7 +296,7 @@ const DISPS_PADRAO={retorno:2,aspiracao:1,dreno:2,skimmer:1,refletor:6,nivelador
 // limpava as posições arrastadas por `tipo.substring(0,3)`, que não casa com
 // dreno ("dre" x "drn_"), skimmer ("ski" x "skm_") nem ralo quente — e no
 // retorno quente ("ret") apagava as posições do retorno COMUM.
-const PREFIXO_BICO={retorno:"ret_",aspiracao:"asp_",dreno:"drn_",skimmer:"skm_",refletor:"ref_",nivelador:"niv_",hidro:"hid_",drenoQuente:"drq_",retornoQuente:"rtq_"};
+const PREFIXO_BICO={retorno:"ret_",aspiracao:"asp_",dreno:"drn_",skimmer:"skm_",refletor:"ref_",nivelador:"niv_",hidro:"hid_",drenoQuente:"drq_",retornoQuente:"rtq_",drenoHidro:"drh_",cascata:"cas_",drenoCascata:"drc_"};
 const semPosicoesDe=(pos,tipo)=>{const pre=PREFIXO_BICO[tipo];if(!pre)return pos;const n={...pos};Object.keys(n).forEach(k=>{if(k.startsWith(pre))delete n[k]});return n};
 // ═══ ESPELHO DA PISCINA (virar de lado) ═══
 // A casa de máquinas é fixa no terreno; quem vira é a piscina. flipH espelha
@@ -338,7 +343,8 @@ const giraPos=(p,rot)=>{
 // isométrica e 3D não divergirem.
 const alturaBico=(type,isFloor,D,dh={})=>{
   if(isFloor)return 0;
-  if(type==='skimmer')return D;
+  if(type==='skimmer'||type==='cascata')return D;
+  if(type==='drenoCascata')return Math.min(ALTURA_QUENTE,D); // na parede, a 30 cm do fundo (curso 15.11)
   if(type==='nivelador')return D*0.88;
   if(type==='refletor'||type==='aspiracao')return D*0.5;
   if(type==='retorno'&&dh?.retorno)return Math.min(parseFloat(dh.retorno)||D*0.55,D);
@@ -393,7 +399,7 @@ const ladoDaPrainha=(desenho,poolFmt,extras)=>{
   return null;
 };
 
-export const PlantaView=({pool,spa,disps,customPos,setCustomPos,dragging,setDragging,dark,poolFmt,ar,autoPositions,blue,t,tubeOffsets={},setTubeOffsets=()=>{},invertSide=false,wMode="regular",walls=[],stamp="",spaType={redondo:false,quadrado:true},extras=[],desenho=null,flipH=false,flipV=false,ladoPrainha=null,raloQuenteParede=false,devHeights={},mostrarMaterial=true})=>{
+export const PlantaView=({pool,spa,disps,customPos,setCustomPos,dragging,setDragging,dark,poolFmt,ar,autoPositions,blue,t,tubeOffsets={},setTubeOffsets=()=>{},invertSide=false,wMode="regular",walls=[],stamp="",spaType={redondo:false,quadrado:true},extras=[],desenho=null,flipH=false,flipV=false,ladoPrainha=null,raloQuenteParede=false,devHeights={},mostrarMaterial=true,dn={}})=>{
     // const SYSTEMS=["retorno","hidro","aspiracao","dreno","skimmer","nivelador"];
   const L=parseFloat(pool.length)||6,W=parseFloat(pool.width)||3,D=parseFloat(pool.depth)||1.4;
   const svgW=700,svgH=420,pad=50;
@@ -485,7 +491,7 @@ export const PlantaView=({pool,spa,disps,customPos,setCustomPos,dragging,setDrag
   })();
   // No desenho livre o spa já é uma forma composta do próprio contorno — não soma de novo.
   const contornoPx=efMap?contornoBasePx:contornoComSpa(contornoBasePx,[...(spaExtBox?[retanguloPoli(spaExtBox)]:[]),...spaFmtPolis]);
-  const tubeColors={retorno:"#ef4444",aspiracao:"#ec4899",dreno:"#8b5cf6",skimmer:"#f59e0b",refletor:"#f97316",nivelador:"#06b6d4",hidro:"#14b8a6",drenoQuente:"#7f1d1d",retornoQuente:"#e11d48"};
+  const tubeColors={retorno:"#ef4444",aspiracao:"#ec4899",dreno:"#8b5cf6",skimmer:"#f59e0b",refletor:"#f97316",nivelador:"#06b6d4",hidro:"#14b8a6",drenoQuente:"#7f1d1d",retornoQuente:"#e11d48",drenoHidro:"#059669",cascata:"#65a30d",drenoCascata:"#a16207"};
   const onDown=(key,e)=>{e.preventDefault();setDragging(key)};
   const onMove=(e)=>{if(!dragging)return;const svg=e.currentTarget;const r=svg.getBoundingClientRect();const scX=svgW/r.width,scY=svgH/r.height;const mx=((e.clientX||e.touches?.[0]?.clientX||0)-r.left)*scX;const my=((e.clientY||e.touches?.[0]?.clientY||0)-r.top)*scY;const rx=(mx-ox)/pw,ry=(my-oy)/ph;if(dragging==="casa"){setCustomPos(p=>({...p,casa:{x:Math.max(0.3,Math.min(1.8,rx)),y:Math.max(-0.3,Math.min(1.3,ry)),label:"CM",type:"casa",special:true}}))}else if(dragging==="spaExt"){
     const curSide=customPos?.spaExt?.side||spa.side||"top";
@@ -649,7 +655,7 @@ export const PlantaView=({pool,spa,disps,customPos,setCustomPos,dragging,setDrag
           if(devs.length===0||SEM_TUBO.includes(sysType))return;
           const col=tubeColors[sysType]||"#999";
           const devsM=devs.map(([k,p2])=>({...p2m({x:ox+p2.x*pw,y:oy+p2.y*ph}),key:k,label:p2.label,floor:!!p2.floor,z:alturaBicoP(sysType,p2.floor,p2.profRef),zBorda:p2.profRef||D}));
-          const r=ramalSistema({tipo:sysType,devs:devsM,contorno:contornoM,cm:casaM,zCasa,off:0.25+sysIdx*0.09,ortho});
+          const r=ramalSistema({tipo:sysType,devs:devsM,contorno:contornoM,cm:casaM,zCasa,off:0.25+sysIdx*0.09,ortho,diam:dn[sysType]||50,reto:disps.drenoHidro!==undefined&&sysType!=="dreno"});
           sysData[sysType]={...r,col,devs};
           // desenho a partir do MESMO traçado que foi medido
           r.stubs.forEach(([d,q],i2)=>{const a=m2p(d),b=m2p(q);pipes.push(<line key={"st_"+sysType+i2} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={col} strokeWidth="2" strokeLinecap="round" opacity="0.6"/>)});
@@ -663,7 +669,7 @@ export const PlantaView=({pool,spa,disps,customPos,setCustomPos,dragging,setDrag
       {Object.entries(positions).filter(([k,p])=>!p.special&&autoPositions(L,W,disps,invertSide,poolFmt,optsAuto)[k]).map(([key,p])=>{const cx2=ox+p.x*pw,cy2=oy+p.y*ph,col=tubeColors[p.type]||"#666";return <g key={key} onMouseDown={e=>onDown(key,e)} onTouchStart={e=>{e.preventDefault();setDragging(key)}} style={{cursor:"grab"}}>{p.floor?<><circle cx={cx2} cy={cy2} r="6" fill="none" stroke={col} strokeWidth="1.5"/><line x1={cx2-3} y1={cy2-3} x2={cx2+3} y2={cy2+3} stroke={col} strokeWidth="1"/><line x1={cx2+3} y1={cy2-3} x2={cx2-3} y2={cy2+3} stroke={col} strokeWidth="1"/></>:p.type==="skimmer"?<rect x={cx2-3} y={cy2-6} width="6" height="12" rx="1" fill="none" stroke={col} strokeWidth="1.5"/>:(p.type==="retorno"||p.type==="hidro")?<rect x={cx2-3} y={cy2-5} width="6" height="10" rx="5" fill={col} opacity="0.3" stroke={col} strokeWidth="1.5"/>:p.type==="aspiracao"?<rect x={cx2-5} y={cy2-3} width="10" height="6" rx="5" fill={col} opacity="0.3" stroke={col} strokeWidth="1.5"/>:<circle cx={cx2} cy={cy2} r="5" fill={col} opacity="0.3" stroke={col} strokeWidth="1.5"/>}<text x={cx2} y={cy2+(p.floor?12:p.type==="skimmer"?10:12)} textAnchor="middle" fontSize="5" fontWeight="700" fill={col}>{p.label}</text></g>})}
     </svg>
     <div style={{display:"flex",gap:"6px",marginTop:"6px",flexWrap:"wrap"}}>
-      {[["R","Retorno","#ef4444"],["A","Asp.","#ec4899"],["D","Dreno","#8b5cf6"],["SK","Skim.","#f59e0b"],["L","LED","#f97316"],["N","Niv.","#06b6d4"],["H","Hidro","#14b8a6"],["DQ","Ralo Q.","#7f1d1d"],["RQ","Ret. Q.","#e11d48"],["CM","Casa M.","#475569"]].map(([s,lb,c])=><div key={s} style={{display:"flex",alignItems:"center",gap:"2px"}}><div style={{width:"8px",height:"3px",borderRadius:"1px",background:c}}/><span style={{fontSize:"6px",color:t.textMuted}}>{lb}</span></div>)}
+      {[["R","Retorno","#ef4444"],["A","Asp.","#ec4899"],["D","Dreno","#8b5cf6"],["SK","Skim.","#f59e0b"],["L","LED","#f97316"],["N","Niv.","#06b6d4"],["H","Hidro","#14b8a6"],...(disps.drenoHidro>0?[["RH","Ralo Hidro","#059669"]]:[]),["DQ","Ralo Q.","#7f1d1d"],["RQ","Ret. Q.","#e11d48"],...(disps.cascata>0?[["C","Cascata","#65a30d"]]:[]),...(disps.drenoCascata>0?[["RC","Ralo Casc.","#a16207"]]:[]),["CM","Casa M.","#475569"]].map(([s,lb,c])=><div key={s} style={{display:"flex",alignItems:"center",gap:"2px"}}><div style={{width:"8px",height:"3px",borderRadius:"1px",background:c}}/><span style={{fontSize:"6px",color:t.textMuted}}>{lb}</span></div>)}
       <button className="no-pdf" onClick={()=>{setCustomPos({});setTubeOffsets({})}} style={{fontSize:"6px",padding:"1px 4px",borderRadius:"3px",border:"1px solid "+(dark?"#334155":"#e2e8f0"),background:"transparent",color:t.textMuted,cursor:"pointer",marginLeft:"auto"}}>Reset</button>
     </div>
     <div style={{fontSize:"9px",fontWeight:"600",color:t.textMuted,marginTop:"10px",marginBottom:"4px",textAlign:"center"}}>Corte Lateral</div>
@@ -717,7 +723,7 @@ export const PlantaView=({pool,spa,disps,customPos,setCustomPos,dragging,setDrag
     {mostrarMaterial&&<div style={{marginTop:"8px",background:dark?"#1e293b":"#fff",borderRadius:"6px",padding:"8px",border:"1px solid "+(dark?"#334155":"#e2e8f0")}}>
       <div style={{fontSize:"9px",fontWeight:"700",color:blue,marginBottom:"6px"}}>MATERIAL HIDRAULICO</div>
       {SYSTEMS.filter(s2=>window._sysData?.[s2]).map(sysType=>{const sd=window._sysData[sysType];const col=tubeColors[sysType];return <div key={"mat_"+sysType} style={{marginBottom:"6px",padding:"4px 6px",background:dark?"#0f172a":"#f8fafc",borderRadius:"4px",borderLeft:"3px solid "+col}}>
-        <div style={{fontSize:"8px",fontWeight:"700",color:col,marginBottom:"2px"}}>{ROTULO_SIS[sysType]||sysType} ({sd.bicos}x) · {sd.diam===34?'Ø3/4"':"Ø50mm"}</div>
+        <div style={{fontSize:"8px",fontWeight:"700",color:col,marginBottom:"2px"}}>{ROTULO_SIS[sysType]||sysType} ({sd.bicos}x) · {sd.diam===34?'Ø3/4"':`Ø${sd.diam}mm`}</div>
         <div style={{display:"flex",gap:"8px",fontSize:"8px",color:t.text,flexWrap:"wrap"}}>
           <span>Tubo: <b>{sd.tuboM.toFixed(1)}m</b></span>
           <span>Curva Longa: <b>{sd.curvas}</b></span>
@@ -727,8 +733,8 @@ export const PlantaView=({pool,spa,disps,customPos,setCustomPos,dragging,setDrag
       </div>})}
       <div style={{borderTop:"1px solid "+(dark?"#334155":"#e2e8f0"),marginTop:"4px",paddingTop:"4px",fontSize:"8px",color:t.text}}>
         {(()=>{const tt=totaisHidraulica(window._sysData||{});return <>
-          <div><b>PVC 50mm: </b>Tubo: <b>{tt.tubo50.toFixed(1)}m</b> ({tt.barras50} barras de {BARRA_M}m) | Curva Longa: <b>{tt.curvas50}</b> | Te: <b>{tt.tes}</b></div>
-          {tt.tubo34>0&&<div style={{marginTop:"2px"}}><b>Eletroduto 3/4": </b>Tubo: <b>{tt.tubo34.toFixed(1)}m</b> ({tt.barras34} barras de {BARRA_M}m) | Curva: <b>{tt.curvas34}</b></div>}
+          {tt.agua.map(a=><div key={a.diam} style={{marginTop:"2px"}}><b>PVC {a.diam}mm: </b>Tubo: <b>{a.tubo.toFixed(1)}m</b> ({a.barras} barras de {BARRA_M}m) | Curva Longa: <b>{a.curvas}</b> | Te: <b>{a.tes}</b></div>)}
+          {tt.led.tubo>0&&<div style={{marginTop:"2px"}}><b>Eletroduto 3/4": </b>Tubo: <b>{tt.led.tubo.toFixed(1)}m</b> ({tt.led.barras} barras de {BARRA_M}m) | Curva: <b>{tt.led.curvas}</b></div>}
           {(disps.nivelador||0)>0&&<div style={{marginTop:"2px",color:t.textMuted}}>Nivelador ({disps.nivelador}x): sem canamento</div>}
         </>})()}
       </div>
@@ -740,7 +746,7 @@ export const PlantaView=({pool,spa,disps,customPos,setCustomPos,dragging,setDrag
 };
 
 // ═══ ISOMETRIC VIEW ═══
-const IsometricView=React.forwardRef(({pool,spa,disps,dark,t,poolFmt,clientName,autoPositions,customPos={},invertSide=false,devHeights={},stamp="",spaType={redondo:false,quadrado:true},extras=[],desenho=null,flipH=false,flipV=false,ladoPrainha=null,raloQuenteParede=false},ref)=>{
+const IsometricView=React.forwardRef(({pool,spa,disps,dark,t,poolFmt,clientName,autoPositions,customPos={},invertSide=false,devHeights={},stamp="",spaType={redondo:false,quadrado:true},extras=[],desenho=null,flipH=false,flipV=false,ladoPrainha=null,raloQuenteParede=false,dn={}},ref)=>{
   let L=parseFloat(pool.length)||6,W=parseFloat(pool.width)||3;
   const D=parseFloat(pool.depth)||1.4;
   // Desenho livre: projeta o contorno efetivo real; L/W viram o bounding box do desenho
@@ -767,7 +773,7 @@ const IsometricView=React.forwardRef(({pool,spa,disps,dark,t,poolFmt,clientName,
   const retQ=disps.retorno||0,aspQ=disps.aspiracao||0,drQ=disps.dreno||0;
   const skQ=disps.skimmer||0,ledQ=disps.refletor||0,nivQ=disps.nivelador||0,hidQ=disps.hidro||0;
   const dqQ=disps.drenoQuente||0,rqQ=disps.retornoQuente||0;
-  const C={retorno:"#3b82f6",aspiracao:"#ec4899",dreno:"#8b5cf6",skimmer:"#f97316",refletor:"#eab308",nivelador:"#06b6d4",hidro:"#10b981",drenoQuente:"#7f1d1d",retornoQuente:"#e11d48"};
+  const C={retorno:"#3b82f6",aspiracao:"#ec4899",dreno:"#8b5cf6",skimmer:"#f97316",refletor:"#eab308",nivelador:"#06b6d4",hidro:"#10b981",drenoQuente:"#7f1d1d",retornoQuente:"#e11d48",drenoHidro:"#059669",cascata:"#65a30d",drenoCascata:"#a16207"};
   const dk=dark;const els=[];
   const swSlug=stamp?SWATCH_SLUG[stamp]:null;
   const floorFill=dk?"#1e3a5f":"#bfdbfe";
@@ -1055,9 +1061,9 @@ const IsometricView=React.forwardRef(({pool,spa,disps,dark,t,poolFmt,clientName,
   const cmX0=casaFrac.x*L,cmBY0=W*0.1,cmWw=Math.min(1.4,W*0.5),cmWd=W*0.8,cmBoxH=0.45;
   // Lane offsets per system to avoid overlapping pipes
   // nivelador fica de fora: dreno lateral de nível não tem canamento
-  const sysOrder=['retorno','hidro','dreno','aspiracao','skimmer','refletor','drenoQuente','retornoQuente'];
+  const sysOrder=['retorno','hidro','dreno','aspiracao','skimmer','refletor','drenoQuente','retornoQuente','drenoHidro','cascata','drenoCascata'];
   // CM entry y per system
-  const cmEntryY=(sysType,idx)=>cmBY0+cmWd*(0.1+idx*0.12);
+  const cmEntryY=(sysType,idx)=>cmBY0+cmWd*Math.min(0.1+idx*0.12,0.98);
   // Get actual device positions from autoPositions (same as 2D PlantaView)
   const optsAutoIso={contornoNorm:contornoEmFracao((desenho?.vertices||[]).length>=3?contornoEfetivo(desenho):null),flipH,flipV,ladoPrainha,raloQuenteParede,spaBox:caixaSpaNorm(L,W,spa,customPos?.spaExt)};
   const allPos=autoPositions?{...autoPositions(L,W,disps,invertSide,poolFmt,optsAutoIso),...(customPos||{})}:{};
@@ -1065,11 +1071,15 @@ const IsometricView=React.forwardRef(({pool,spa,disps,dark,t,poolFmt,clientName,
   // Group by system type
   const byType={};
   activeDevs.forEach(([key,p])=>{if(!byType[p.type])byType[p.type]=[];byType[p.type].push([key,p]);});
+  // Com ralo da hidro ou cascata são mais sistemas: as faixas contam só os que
+  // existem e ficam mais juntas, senão o tubo sai do desenho. Sem eles, como sempre.
+  const presentes=['drenoHidro','cascata','drenoCascata'].some(k=>byType[k])?sysOrder.filter(k=>byType[k]):sysOrder;
+  const passoFaixa=presentes===sysOrder?0.16:Math.min(0.16,1.1/presentes.length);
   // Draw each system
-  sysOrder.forEach((sysType,sysIdx)=>{
+  sysOrder.forEach(sysType=>{
     const devs=byType[sysType];if(!devs||devs.length===0)return;
-    const col=C[sysType]||'#999';
-    const laneOff=lo+sysIdx*0.16; // unique lane per system
+    const col=C[sysType]||'#999',sysIdx=presentes.indexOf(sysType);
+    const laneOff=lo+sysIdx*passoFaixa; // unique lane per system
     const cmEY=cmEntryY(sysType,sysIdx);
     const exitPts=[];
     devs.forEach(([key,p])=>{
@@ -1103,9 +1113,9 @@ const IsometricView=React.forwardRef(({pool,spa,disps,dark,t,poolFmt,clientName,
           route=[[ix,iy,iz],[0,iy,iz],[-laneOff,iy,iz]];exitPts.push([-laneOff,iy,iz]);
         } else if(sysType==='skimmer'||sysType==='nivelador'){
           route=[[ix,iy,iz],[L,iy,iz],[L+laneOff,iy,iz]];exitPts.push([L+laneOff,iy,iz]);
-        } else if(sysType==='aspiracao'||sysType==='drenoQuente'){
+        } else if(sysType==='aspiracao'||sysType==='drenoQuente'||sysType==='drenoCascata'){
           route=[[ix,iy,iz],[ix,W,iz],[ix,W+laneOff,iz]];exitPts.push([ix,W+laneOff,iz]);
-        } else if(sysType==='retornoQuente'){
+        } else if(sysType==='retornoQuente'||sysType==='cascata'){
           route=[[ix,iy,iz],[ix,0,iz],[ix,-laneOff,iz]];exitPts.push([ix,-laneOff,iz]);
         } else if(iy<W/2){
           route=[[ix,iy,iz],[ix,0,iz],[ix,-laneOff,iz]];exitPts.push([ix,-laneOff,iz]);
@@ -1141,7 +1151,7 @@ const IsometricView=React.forwardRef(({pool,spa,disps,dark,t,poolFmt,clientName,
       els.push(pip(`${sysType}-tocm`,[[L+laneOff,midY,eZ],[cmX0,midY,eZ],[cmX0,cmEY,eZ]],col,3));
     }
     // Diameter label mid-route
-    if(exitPts.length>0){const ep=exitPts[0];const mp=iso(ep[0]+(cmX0-ep[0])*0.4,ep[1],eZ);const diam=sysType==='refletor'?'Ø3/4"':'Ø50';els.push(<text key={`${sysType}-diam`} x={mp.x} y={mp.y-5} textAnchor="middle" fontSize="6" fontWeight="700" fill={col} opacity="0.9">{diam}</text>);}
+    if(exitPts.length>0){const ep=exitPts[0];const mp=iso(ep[0]+(cmX0-ep[0])*0.4,ep[1],eZ);const diam=sysType==='refletor'?'Ø3/4"':'Ø'+(dn[sysType]||50);els.push(<text key={`${sysType}-diam`} x={mp.x} y={mp.y-5} textAnchor="middle" fontSize="6" fontWeight="700" fill={col} opacity="0.9">{diam}</text>);}
   });
   // CASA DE MÁQUINAS (posicionada na altura pZ das tubulações)
   els.push(<polygon key="cmt" points={pts([[cmX0,cmBY0,pZ],[cmX0+cmWw,cmBY0,pZ],[cmX0+cmWw,cmBY0+cmWd,pZ],[cmX0,cmBY0+cmWd,pZ]])} fill={dk?"#334155":"#e2e8f0"} stroke="#475569" strokeWidth="1.5"/>);
@@ -1163,11 +1173,12 @@ const IsometricView=React.forwardRef(({pool,spa,disps,dark,t,poolFmt,clientName,
   if(clientName)els.push(<text key="cli" x={svgW/2} y={37} textAnchor="middle" fontSize="9" fill={dk?"#94a3b8":"#64748b"}>Cliente: {clientName}</text>);
   els.push(<text key="co" x={svgW-10} y={svgH-5} textAnchor="end" fontSize="7" fill={dk?"#475569":"#94a3b8"}>{CO.short} · {CO.ph1}</text>);
   // Legend
-  const lgSys=[[retQ,'Retorno',C.retorno],[aspQ,'Aspiração',C.aspiracao],[drQ,'Dreno Fundo',C.dreno],[skQ,'Skimmer',C.skimmer],[ledQ,'Refletor LED',C.refletor],[nivQ,'Nivelador',C.nivelador],[hidQ,'Hidrojet',C.hidro],[dqQ,'Ralo Fundo Á. Quente',C.drenoQuente],[rqQ,'Retorno Á. Quente',C.retornoQuente]].filter(x=>x[0]>0);
-  const lx=12,ly=svgH-mYb+4;
-  els.push(<rect key="lgbg" x={lx-4} y={ly-14} width={205} height={lgSys.length*13+20} rx="4" fill={dk?"#1e293b":"#fff"} stroke={dk?"#334155":"#e2e8f0"} strokeWidth="1" opacity="0.92"/>);
+  const lgSys=[[retQ,'Retorno',C.retorno],[aspQ,'Aspiração',C.aspiracao],[drQ,'Dreno Fundo',C.dreno],[skQ,'Skimmer',C.skimmer],[ledQ,'Refletor LED',C.refletor],[nivQ,'Nivelador',C.nivelador],[hidQ,'Hidrojet',C.hidro,dn.hidro],[disps.drenoHidro||0,'Ralo da Hidro',C.drenoHidro,dn.drenoHidro],[dqQ,'Ralo Fundo Á. Quente',C.drenoQuente],[rqQ,'Retorno Á. Quente',C.retornoQuente],[disps.cascata||0,'Cascata',C.cascata,dn.cascata],[disps.drenoCascata||0,'Ralo da Cascata',C.drenoCascata,dn.drenoCascata]].filter(x=>x[0]>0);
+  // Até 6 por coluna: com 7 ou mais sistemas a lista passava do fim do desenho
+  const lx=12,ly=svgH-mYb+4,POR_COL=6,LARG=196,cols=Math.ceil(lgSys.length/POR_COL);
+  els.push(<rect key="lgbg" x={lx-4} y={ly-14} width={cols*LARG+9} height={Math.min(lgSys.length,POR_COL)*13+20} rx="4" fill={dk?"#1e293b":"#fff"} stroke={dk?"#334155":"#e2e8f0"} strokeWidth="1" opacity="0.92"/>);
   els.push(<text key="lgtit" x={lx+98} y={ly} textAnchor="middle" fontSize="8" fontWeight="800" fill={dk?"#e2e8f0":"#0a1f44"}>LEGENDA HIDRÁULICA</text>);
-  lgSys.forEach(([qty,lbl,col],i)=>{const lyi=ly+12+i*13;els.push(<line key={`lg${i}`} x1={lx} y1={lyi} x2={lx+18} y2={lyi} stroke={col} strokeWidth="3" strokeLinecap="round"/>);els.push(<text key={`lgt${i}`} x={lx+23} y={lyi+4} fontSize="8" fill={dk?"#e2e8f0":"#334155"} fontWeight="600">{lbl} ({qty}x) — {lbl.includes('Refletor')?'Ø3/4"':'Ø50mm'}</text>);});
+  lgSys.forEach(([qty,lbl,col,mm],i)=>{const lyi=ly+12+(i%POR_COL)*13,lxi=lx+Math.floor(i/POR_COL)*LARG;els.push(<line key={`lg${i}`} x1={lxi} y1={lyi} x2={lxi+18} y2={lyi} stroke={col} strokeWidth="3" strokeLinecap="round"/>);els.push(<text key={`lgt${i}`} x={lxi+23} y={lyi+4} fontSize="8" fill={dk?"#e2e8f0":"#334155"} fontWeight="600">{lbl} ({qty}x) — {lbl.includes('Refletor')?'Ø3/4"':`Ø${mm||50}mm`}</text>);});
   // Scale bar
   const sb1=iso(0,W+0.4,D),sb2=iso(1,W+0.4,D);
   els.push(<line key="sb" x1={sb1.x} y1={sb1.y} x2={sb2.x} y2={sb2.y} stroke="#64748b" strokeWidth="2" strokeLinecap="round"/>);
@@ -1196,26 +1207,7 @@ const mkItems=(tipo)=>{
     {id:7,n:"Disp. Aspiração 2pol",q:1,c:22.90,m:0,nt:"",on:true,un:"un"},
     {id:14,n:"Mão de obra completa",q:1,c:0,m:0,nt:"Reforma completa",on:true,un:"un"},
   ];
-  // construcao (default)
-  return[
-    {id:1,n:"Vinil ACQUALINER",q:1,c:0,m:0,nt:"Resistência até 32°C · Estampa à escolha",on:true,un:"m²"},
-    {id:2,n:"Manta Acrílica 0,6mm",q:1,c:20,m:0,nt:"só chão",on:true,un:"chao"},
-    {id:3,n:"Perfil Rígido",q:1,c:20,m:0,nt:"",on:true,un:"ml"},
-    {id:15,n:"Kit Flangeamento",q:1,c:39.67,m:0,nt:"Perfil p/ dispositivos",on:true,un:"un"},
-    {id:4,n:"Filtro Império IP60",q:1,c:1586,m:0,nt:"com bomba de 1 CV",on:true,un:"un",auto:"filtro",conj:"ip60"},
-    {id:5,n:"Dreno Fundo",q:2,c:74.90,m:0,nt:"Sibrape",on:true,un:"un"},
-    {id:6,n:"Disp. Retorno 2pol",q:2,c:22.90,m:0,nt:"",on:true,un:"un"},
-    {id:7,n:"Disp. Aspiração 2pol",q:1,c:22.90,m:0,nt:"",on:true,un:"un"},
-    {id:8,n:"Skimmer Reto 30cm",q:1,c:194.90,m:0,nt:"Sibrape",on:true,un:"un"},
-    {id:9,n:"Refletor Império RGB",q:4,c:59.99,m:0,nt:"",on:true,un:"un"},
-    {id:10,n:"Nicho LED",q:4,c:17.90,m:0,nt:"",on:true,un:"un"},
-    {id:11,n:"Controladora LuxPool",q:1,c:199,m:0,nt:"",on:true,un:"un"},
-    {id:12,n:"Kit aspiração completo",q:1,c:0,m:0,nt:"",on:true,un:"un"},
-    {id:13,n:"Projeto 3D",q:1,c:0,m:0,nt:"",on:true,un:"un"},
-    {id:16,n:"Mão de obra pedreiro",q:1,c:0,m:0,nt:"Alvenaria da piscina",on:true,un:"un"},
-    {id:17,n:"Escavação com máquina",q:1,c:0,m:0,nt:"Retroescavadeira",on:true,un:"un"},
-    {id:14,n:"Mão de obra completa",q:1,c:0,m:0,nt:"Início ao acabamento",on:true,un:"un"},
-  ];
+  return itensObra(); // construção: data/itensObra.js
 };
 // ═══ ITENS QUE MUDAM COM A MANTA ARMADA 1,5 mm ═══
 // A manta armada não usa manta acrílica (é forrada no chão sob o vinil comum) e
@@ -1721,11 +1713,11 @@ const QP=({d,onBack,onSave,autoPositions,onEntregue,aviso})=>{
           return <div data-pdf-section="planta" style={{padding:"14px 28px",borderTop:"2px solid #e2e8f0"}}>
           <div style={{display:"flex",alignItems:"center",gap:"6px",marginBottom:"4px"}}><div style={{width:"3px",height:"14px",background:gold,borderRadius:"2px"}}/><div style={{fontSize:"11px",fontWeight:"700",color:navy,textTransform:"uppercase",letterSpacing:".5px"}}>Planta Hidráulica</div></div>
           <div style={{fontSize:"8px",color:"#999",fontStyle:"italic",marginBottom:"10px",marginLeft:"9px"}}>* Planta meramente ilustrativa, podendo sofrer alterações na execução.</div>
-          {inc2d&&<PlantaView pool={dPool} spa={d.spa||spa} disps={d.disps||DISPS_PADRAO} customPos={d.customPos||{}} setCustomPos={()=>{}} dragging={null} setDragging={()=>{}} dark={false} poolFmt={d.poolFmt||"Retangular"} ar={ar} autoPositions={autoPositions} blue="#0055a4" t={{text:"#1a1a2e",textSec:"#4a5568",textMuted:"#718096",card:"#fff",cardBorder:"#e2e8f0",sectionBg:"#f8fafc",stampBg:"#e2e8f0"}} invertSide={d.invertSide||false} wMode={d.wMode||"regular"} walls={d.walls||[]} spaType={dSpaType} extras={d.extras||[]} desenho={dDesenho} flipH={dFlipH} flipV={dFlipV} ladoPrainha={dLadoPrainha} raloQuenteParede={!!d.raloQuenteParede} devHeights={d.devHeights||{}} mostrarMaterial={materialNoPdf(d)}/>}
+          {inc2d&&<PlantaView pool={dPool} spa={d.spa||spa} disps={d.disps||DISPS_PADRAO} customPos={d.customPos||{}} setCustomPos={()=>{}} dragging={null} setDragging={()=>{}} dark={false} poolFmt={d.poolFmt||"Retangular"} ar={ar} autoPositions={autoPositions} blue="#0055a4" t={{text:"#1a1a2e",textSec:"#4a5568",textMuted:"#718096",card:"#fff",cardBorder:"#e2e8f0",sectionBg:"#f8fafc",stampBg:"#e2e8f0"}} invertSide={d.invertSide||false} wMode={d.wMode||"regular"} walls={d.walls||[]} spaType={dSpaType} extras={d.extras||[]} desenho={dDesenho} flipH={dFlipH} flipV={dFlipV} ladoPrainha={dLadoPrainha} raloQuenteParede={!!d.raloQuenteParede} devHeights={d.devHeights||{}} mostrarMaterial={materialNoPdf(d)} dn={d.sistemas?tubosDoPadrao(d.disps||DISPS_PADRAO,d.sistemas):{}}/>}
           {incIso&&<>
             {inc2d&&<div style={{fontSize:"9px",fontWeight:"600",color:"#718096",marginTop:"12px",marginBottom:"4px",textAlign:"center"}}>Vista Isométrica</div>}
             <div style={{width:inc2d?"62%":"78%",margin:"0 auto"}}>
-              <IsometricView pool={dPool} spa={d.spa||spa} disps={d.disps||DISPS_PADRAO} dark={false} t={{text:"#1a1a2e",textSec:"#4a5568",textMuted:"#718096",card:"#fff",cardBorder:"#e2e8f0",sectionBg:"#f8fafc"}} poolFmt={d.poolFmt||"Retangular"} clientName={d.client?.name||""} autoPositions={autoPositions} customPos={d.customPos||{}} invertSide={d.invertSide||false} devHeights={d.devHeights||{}} spaType={dSpaType} extras={d.extras||[]} desenho={dDesenho} flipH={dFlipH} flipV={dFlipV} ladoPrainha={dLadoPrainha} raloQuenteParede={!!d.raloQuenteParede}/>
+              <IsometricView pool={dPool} spa={d.spa||spa} disps={d.disps||DISPS_PADRAO} dark={false} t={{text:"#1a1a2e",textSec:"#4a5568",textMuted:"#718096",card:"#fff",cardBorder:"#e2e8f0",sectionBg:"#f8fafc"}} poolFmt={d.poolFmt||"Retangular"} clientName={d.client?.name||""} autoPositions={autoPositions} customPos={d.customPos||{}} invertSide={d.invertSide||false} devHeights={d.devHeights||{}} spaType={dSpaType} extras={d.extras||[]} desenho={dDesenho} flipH={dFlipH} flipV={dFlipV} ladoPrainha={dLadoPrainha} raloQuenteParede={!!d.raloQuenteParede} dn={d.sistemas?tubosDoPadrao(d.disps||DISPS_PADRAO,d.sistemas):{}}/>
             </div>
           </>}
         </div>;})()}
@@ -1773,6 +1765,24 @@ const NotePanel=({q,t,crmNoteType,setCrmNoteType,noteInputRef,newNote,setNewNote
   </div>;
 };
 
+// Como cada sistema é ligado. O padrão é bomba e ralos próprios (verde); dividir a
+// bomba é opção do cliente (laranja). A conta mora em motor/sistemas.js.
+const PainelSistemas=({disps,sistemas,setSistemas,area,dark,t})=>{
+  const lista=painelSistemas(disps,sistemas,area);
+  if(!lista.length)return null;
+  const escolhe=(s,id)=>setSistemas(p=>({...p,[s]:id,ralos:id==="propria"?{...p.ralos,[s]:p.ralos[s]||2}:p.ralos}));
+  return <div style={{marginBottom:"10px",background:t.sectionBg,border:"1px solid "+t.cardBorder,borderRadius:"6px",padding:"8px 10px"}}>
+    <div style={{fontSize:"10px",fontWeight:"700",color:t.text,marginBottom:"5px"}}>Bombas e ralos de cada sistema</div>
+    {lista.map(s=><div key={s.id} style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:"5px 10px",padding:"6px 0",borderTop:"1px solid "+t.cardBorder}}>
+      <span style={{fontSize:"10px",fontWeight:"700",color:t.text,minWidth:"140px"}}>{s.titulo}</span>
+      <div style={{display:"flex",borderRadius:"5px",overflow:"hidden",border:"1.5px solid "+t.cardBorder}}>
+        {s.opcoes.map(([id,lb])=><button key={id} onClick={()=>escolhe(s.id,id)} aria-pressed={s.modo===id} style={{padding:"4px 10px",fontSize:"9.5px",fontWeight:"700",border:"none",cursor:"pointer",background:s.modo===id?(id==="propria"?"#15803d":"#b45309"):"transparent",color:s.modo===id?"#fff":t.textSec}}>{lb}</button>)}
+      </div>
+      <span style={{fontSize:"9.5px",lineHeight:1.4,color:s.fora?(dark?"#fbbf24":"#b45309"):t.textMuted,flex:"1 1 220px"}}>{s.texto}</span>
+    </div>)}
+  </div>;
+};
+
 // ═══ MAIN ═══
 export default function App(){
   const [view,setView]=useState("editor");
@@ -1796,7 +1806,10 @@ export default function App(){
   const up=f=>v=>{const nv=String(v).replace(",",".");setPool(p=>({...p,[f]:nv}));if(parseFloat(nv)>0)setFieldErrors(e=>({...e,[f]:false}));};
 
   // DISPOSITIVOS HIDRAULICOS
-  const [disps,setDisps]=useState(DISPS_PADRAO);
+  const [disps,setDisps]=useState(DISPS_OBRA);
+  // Como cada sistema é ligado (motor/sistemas.js). null = revestimento, reforma ou
+  // construção salva antes de 07/12/2026: nesses a planta não mexe nos custos.
+  const [sistemas,setSistemas]=useState(SIS_PADRAO);
   const [devHeights,setDevHeights]=useState({retorno:"",hidro:"",drenoQuente:"",retornoQuente:""});
   // Ralo de fundo de água quente: no chão ou embutido na parede (nos dois casos a 30 cm do fundo)
   const [raloQuenteParede,setRaloQuenteParede]=useState(false);
@@ -1865,6 +1878,18 @@ export default function App(){
     const hQty=d.hidro||0;
     if(spaBox&&hQty>0)Object.assign(pos,bicosSpaNorm(spaBox,hQty));
     else for(let i=0;i<hQty;i++){const y=(i+1)/(hQty+1);const side=inv?"right":"left";pos["hid_"+i]={x:isOval?eX(y,side):(inv?0.95:0.05),y,label:"H"+(i+1),type:"hidro"}}
+    // ── PARES DE RALO PRÓPRIOS NO PISO (curso 15.14) ─────────────────────────
+    // Cada par a 1 m do anterior, com 1,50 m entre os dois ralos. O desvio de até
+    // 35 cm é só para o tubo de um par não cair em cima do tubo do outro. Com spa
+    // externo, o par da hidro fica no fundo do spa. Orçamento antigo não tem
+    // `drenoHidro` e mantém o desenho que tinha.
+    const padraoNovo=d.drenoHidro!==undefined,rhQ=d.drenoHidro||0,hidroNoSpa=!!spaBox&&hQty>0;
+    const parNoPiso=(pre,rot,tipo,qtd,ordem,lado)=>{
+      const ex=eixoDr||10,es=eixoSep||4,rec=0.5+ordem;
+      const xP=Math.max(0.2,Math.min(0.8,(inv?rec:ex-rec)/ex)),ini=es/2+lado*Math.max(0,Math.min(0.35,es/2-1.25))-(qtd-1)*0.75;
+      for(let i=0;i<qtd;i++)pos[pre+i]={x:isOval?Math.max(0.3,Math.min(0.7,xP)):xP,y:Math.max(0.12,Math.min(0.88,(ini+i*1.5)/es)),label:rot+(i+1),type:tipo,floor:true};
+    };
+    if(hidroNoSpa)Object.assign(pos,ralosSpaNorm(spaBox,rhQ,L,W));else parNoPiso("drh_","RH","drenoHidro",rhQ,1,1);
     // ── AQUECIMENTO ──────────────────────────────────────────────────────────
     // Ficam deliberadamente longe dos bicos frios: os frios ocupam a parede rasa
     // (retorno/hidro), a funda (skimmer/nivelador) e o meio de baixo (aspiração).
@@ -1884,6 +1909,9 @@ export default function App(){
       return Math.round(melhor*100)/100;
     };
     const dimX=deitado?W:L; // dimensão real do eixo x antes do giro
+    // Cascata: na borda da parede longa de cima, na maior folga (curso 15.11: centralizada)
+    const ocupCasc=ocupadosEm(q=>q.y<0.2);
+    for(let i=0;i<(d.cascata||0);i++){const x=maiorFolga(ocupCasc,dimX);ocupCasc.push(x);pos["cas_"+i]={x,y:isOval?eY(x,"top"):0.03,label:"C"+(i+1),type:"cascata"}}
     // Retorno de água quente: parede longa de cima, na maior folga entre os bicos frios
     const rqQ=d.retornoQuente||0;
     const ocupCima=ocupadosEm(q=>q.y<0.2);
@@ -1894,11 +1922,22 @@ export default function App(){
     // Ralo de fundo de água quente: na parede longa de baixo, ou no chão recuado dela
     const dqQ=d.drenoQuente||0;
     const ocupBaixo=ocupadosEm(q=>q.y>0.8);
-    for(let i=0;i<dqQ;i++){
+    if(padraoNovo&&!raloQuenteParede)parNoPiso("drq_","DQ","drenoQuente",dqQ,rhQ>0&&!hidroNoSpa?2:1,-1);
+    else for(let i=0;i<dqQ;i++){
       const x=maiorFolga(ocupBaixo,dimX);ocupBaixo.push(x);
       pos["drq_"+i]=raloQuenteParede
         ?{x,y:isOval?eY(x,"bottom"):0.97,label:"DQ"+(i+1),type:"drenoQuente"}
         :{x:isOval?Math.max(0.25,Math.min(0.75,x)):x,y:0.78,label:"DQ"+(i+1),type:"drenoQuente",floor:true};
+    }
+
+    // Ralos da cascata: laterais, na parede longa de baixo, a 1,50 m um do outro
+    // (curso 15.11 [03:53]), no trecho com mais folga dos outros bicos.
+    const rcQ=d.drenoCascata||0;
+    if(rcQ>0){
+      const oc=ocupadosEm(q=>q.y>0.9),passo=rcQ>1?Math.min(1.5/(dimX||6),0.8/(rcQ-1)):0,meia=passo*(rcQ-1)/2;
+      let c=0.5,folga=-1;
+      for(let k=0.06+meia;k<=0.941-meia;k+=0.01){let m=Infinity;for(let i=0;i<rcQ;i++)for(const o of oc)m=Math.min(m,Math.abs(k-meia+i*passo-o));if(m>folga+1e-9){folga=m;c=k}}
+      for(let i=0;i<rcQ;i++){const x=c-meia+i*passo;pos["drc_"+i]={x,y:isOval?eY(x,"bottom"):0.97,label:"RC"+(i+1),type:"drenoCascata"}}
     }
 
     // Giro do layout para a parede da prainha (retorno/hidro na praia, ralo de fundo na ponta funda)
@@ -2801,11 +2840,18 @@ export default function App(){
   const ar=calcA(pool,spa,wMode,walls,poolFmt,extras,spaType,desenho);
   // Filtro e bomba acompanham o volume (motor/filtragem.js). Só mexe na linha que
   // está no automático: orçamento salvo antes de 07/12/2026 não tem essa marca.
-  const filtragem=filtragemDaPiscina(ar);
+  const areaAgua=parseFloat(ar.chaoTot)||0;
+  const filtragem=filtragemDaPiscina(ar,sistemas?demandaNoFiltro(disps,sistemas):null);
   const conjIndicado=filtragem?.conjunto.id;
   useEffect(()=>{setItems(p=>aplicarFiltroAuto(p,filtragem,CAT))},[conjIndicado,items]);
   const avFiltro=avisoDoFiltro(items,filtragem);
-  const corFiltro=avFiltro&&{auto:dark?"#4ade80":"#15803d",trocar:dark?"#fbbf24":"#b45309",passou:dark?"#f87171":"#dc2626"}[avFiltro.tipo];
+  const corFiltro=avFiltro&&{auto:dark?"#4ade80":"#15803d",trocar:dark?"#fbbf24":"#b45309",dividido:dark?"#fbbf24":"#b45309",passou:dark?"#f87171":"#dc2626"}[avFiltro.tipo];
+  // Na construção, planta e custos são uma coisa só: os ralos próprios seguem a
+  // ligação de cada sistema e as linhas de custo seguem a planta. As duas funções
+  // devolvem o mesmo objeto quando não há o que mudar, então isto não entra em laço.
+  useEffect(()=>{if(sistemas)setDisps(p=>ralosDoPadrao(p,sistemas))},[disps,sistemas]);
+  useEffect(()=>{if(sistemas)setItems(p=>itensDaPlanta(p,disps,sistemas,areaAgua,CAT))},[disps,sistemas,areaAgua,items]);
+  const dnTubos=sistemas?tubosDoPadrao(disps,sistemas):{};
   // Prainha do resumo: só existe quando o formato é "Com prainha" E o comprimento cabe
   // dentro da piscina — mesma condição do calcA. Sem isso a prainha entrava na conta
   // sem aparecer em lugar nenhum, e um orçamento clonado carregava a medida escondida.
@@ -2866,14 +2912,22 @@ export default function App(){
   const effQ=(i)=>quantidadeEfetiva(i,ar,manta);
   const {custo:matC,venda:matS,calculado:tCalc,total}=totalDoOrcamento({items,ar,manta,mo,totOv});
 
-  const ui=(id,f,v)=>setItems(p=>p.map(i=>i.id===id?editarItem(i,f,v):i));
-  const ti=id=>setItems(p=>p.map(i=>i.id===id?{...i,on:!i.on}:i));
+  // Linha ligada à planta: caixinha e quantidade mexem na planta, e o efeito acerta a linha.
+  const daPlanta=id=>sistemas&&items.find(i=>i.id===id&&i.pl);
+  const mexeLinha=(it,r)=>{
+    Object.keys(r.d).filter(k=>r.d[k]!==disps[k]).forEach(k=>setCustomPos(p=>semPosicoesDe(p,k)));
+    setDisps(r.d);setSistemas(r.sis);
+    if(r.item!==it)setItems(p=>p.map(i=>i.id===it.id?r.item:i));
+  };
+  const ui=(id,f,v)=>{const it=f==="q"&&daPlanta(id);if(it)mexeLinha(it,quantidadeDaLinha(it,v,disps,sistemas));else setItems(p=>p.map(i=>i.id===id?editarItem(i,f,v):i))};
+  const ti=id=>{const it=daPlanta(id);if(it)mexeLinha(it,alternarLinha(it,disps,sistemas));else setItems(p=>p.map(i=>i.id===id?{...i,on:!i.on}:i))};
+  const passarParaPadrao=()=>{const r=paraPadrao(items,disps,areaAgua,CAT);setItems(r.items);setDisps(r.disps);setSistemas(r.sistemas);setFbMsg("No padrão novo: confira as bombas e os ralos");setTimeout(()=>setFbMsg(""),3000)};
   const ri=id=>setItems(p=>p.filter(i=>i.id!==id));
   const addC=pr=>setItems(p=>[...p,{id:Date.now(),n:pr.n,q:1,c:pr.p,m:gM,nt:pr.s,on:true,un:pr.un||"un"}]);
   const addM=()=>setItems(p=>[...p,{id:Date.now(),n:"Novo item",q:1,c:0,m:gM,nt:"",on:true,un:"un"}]);
   const apM=()=>{setItems(p=>p.map(i=>({...i,m:gM})));setFbMsg("Margem aplicada!");setTimeout(()=>setFbMsg(""),1500)};
 
-  const gData=()=>({client,pool,items,guar,ci,pay,totOv:totOv,vinilT,svcType,propNum,poolFmt,mo,gM,execDays,stamp,spa,spaType,wMode,walls,extras,includePlanta,includeIso,disps,customPos,isoView,invertSide,flipH,flipV,devHeights,raloQuenteParede,desenho,mantaAproveita,materialPdf});
+  const gData=()=>({client,pool,items,guar,ci,pay,totOv:totOv,vinilT,svcType,propNum,poolFmt,mo,gM,execDays,stamp,spa,spaType,wMode,walls,extras,includePlanta,includeIso,disps,sistemas,customPos,isoView,invertSide,flipH,flipV,devHeights,raloQuenteParede,desenho,mantaAproveita,materialPdf});
   const save=()=>{
     const errs={};
     if(!client.name||client.name.trim()==="")errs.clientName="Nome obrigatório";
@@ -2930,7 +2984,7 @@ export default function App(){
   };
   const toClient=(id)=>{const nh=hist.map(q=>q.id===id?{...q,status:"fechou",closedDate:new Date().toLocaleDateString("pt-BR")}:q);setHist(nh);saveLS(nh);const item=nh.find(q=>q.id===id);if(item){autoStockOut(item);syncFinancas(item);}setFbMsg("✅ Cliente fechado!");setTimeout(()=>setFbMsg(""),3000)};
   const toBack=id=>{const nh=hist.map(q=>q.id===id?{...q,status:"lead",closedDate:undefined}:q);setHist(nh);saveLS(nh);const item=nh.find(q=>q.id===id);if(item)syncFinancas(item);setFbMsg("Voltou p/ lead");setTimeout(()=>setFbMsg(""),2000)};
-  const load=q=>{const d=q.data;setCl(d.client);setPool(d.pool);setItems(d.items);setG(d.guar);setCI(d.ci);setPay(d.pay);setTO(d.totOv);setVT(d.vinilT);setST2(d.svcType);setPN(d.propNum);setPF(d.poolFmt);setMO(d.mo);setGM(d.gM);setED(d.execDays);setSt(d.stamp||"");setSpa(d.spa||{on:false,length:"2",width:"2",depth:"0.8",side:"top"});setSpaType(d.spaType||{redondo:false,quadrado:true});setWM(d.wMode||"regular");setWalls(d.walls||[]);setExtras(d.extras||[]);setFlipH(!!d.flipH);setFlipV(!!d.flipV);setDisps(d.disps||DISPS_PADRAO);setCustomPos(d.customPos||{});setIncludePlanta(d.includePlanta!==undefined?d.includePlanta:true);setIncludeIso(d.includeIso!==undefined?d.includeIso:true);setIsoView(d.isoView||false);setInvertSide(d.invertSide||false);setDevHeights(d.devHeights||{retorno:"",hidro:"",drenoQuente:"",retornoQuente:""});setRaloQuenteParede(!!d.raloQuenteParede);setDesenho(d.desenho||null);setMantaAproveita(!!d.mantaAproveita);setMaterialPdf(typeof d.materialPdf==="boolean"?d.materialPdf:null);setShowFormaEd(false);setEditingId(q.id);setTab("cliente");setAvisoPreco((()=>{const m=precoMudou(q,!!vinilOpt(d.vinilT).armada);return m?{id:q.id,...m}:null})());setFbMsg("Carregado!");setTimeout(()=>setFbMsg(""),1500)};
+  const load=q=>{const d=q.data;setCl(d.client);setPool(d.pool);setItems(d.items);setG(d.guar);setCI(d.ci);setPay(d.pay);setTO(d.totOv);setVT(d.vinilT);setST2(d.svcType);setPN(d.propNum);setPF(d.poolFmt);setMO(d.mo);setGM(d.gM);setED(d.execDays);setSt(d.stamp||"");setSpa(d.spa||{on:false,length:"2",width:"2",depth:"0.8",side:"top"});setSpaType(d.spaType||{redondo:false,quadrado:true});setWM(d.wMode||"regular");setWalls(d.walls||[]);setExtras(d.extras||[]);setFlipH(!!d.flipH);setFlipV(!!d.flipV);setDisps(d.disps||DISPS_PADRAO);setSistemas(d.sistemas||null);setCustomPos(d.customPos||{});setIncludePlanta(d.includePlanta!==undefined?d.includePlanta:true);setIncludeIso(d.includeIso!==undefined?d.includeIso:true);setIsoView(d.isoView||false);setInvertSide(d.invertSide||false);setDevHeights(d.devHeights||{retorno:"",hidro:"",drenoQuente:"",retornoQuente:""});setRaloQuenteParede(!!d.raloQuenteParede);setDesenho(d.desenho||null);setMantaAproveita(!!d.mantaAproveita);setMaterialPdf(typeof d.materialPdf==="boolean"?d.materialPdf:null);setShowFormaEd(false);setEditingId(q.id);setTab("cliente");setAvisoPreco((()=>{const m=precoMudou(q,!!vinilOpt(d.vinilT).armada);return m?{id:q.id,...m}:null})());setFbMsg("Carregado!");setTimeout(()=>setFbMsg(""),1500)};
   // ═══ RASCUNHO DO VINI ═══
   // Abre no editor o que o bot preencheu pela conversa. O tipo de servico
   // refaz itens, garantia, condicoes e prazo pelo mesmo caminho do botao de
@@ -2941,6 +2995,7 @@ export default function App(){
     setST2(e.svcType);
     setItems(aplicarItensVinil(mkItems(e.svcType),!!vinilOpt(vinilT).armada,vinilT));
     setG(mkG(e.svcType));setCI(mkCI(e.svcType));
+    setSistemas(e.svcType==="construcao"?SIS_PADRAO:null);setDisps(e.svcType==="construcao"?DISPS_OBRA:DISPS_PADRAO);
     setED(e.svcType==="construcao"?"60 a 90":e.svcType==="reforma"?"30 a 45":"15 a 20");
     setCl(e.client);
     setPool(p=>({...p,...e.pool}));
@@ -3001,7 +3056,7 @@ export default function App(){
       salvarRascunho({data,editingId,tab});
     },800);
     return()=>clearTimeout(id);
-  },[client,pool,items,guar,ci,pay,totOv,vinilT,svcType,propNum,poolFmt,mo,gM,execDays,stamp,spa,spaType,wMode,walls,extras,includePlanta,includeIso,disps,customPos,isoView,invertSide,flipH,flipV,devHeights,raloQuenteParede,desenho,mantaAproveita,materialPdf,editingId,tab]);
+  },[client,pool,items,guar,ci,pay,totOv,vinilT,svcType,propNum,poolFmt,mo,gM,execDays,stamp,spa,spaType,wMode,walls,extras,includePlanta,includeIso,disps,sistemas,customPos,isoView,invertSide,flipH,flipV,devHeights,raloQuenteParede,desenho,mantaAproveita,materialPdf,editingId,tab]);
 
   // Arquivo do app não veio do servidor: salva na hora, marcando que a volta é
   // automática, e só então oferece o recarregamento.
@@ -3029,7 +3084,7 @@ export default function App(){
   const atualizarApp=()=>{window.location.reload()};
   const avisos=<Avisos chunkQuebrado={chunkQuebrado} onAtualizar={atualizarApp} rascunho={view==="editor"?rascunho:null} onRecuperar={()=>recuperarRascunho(rascunho)} onDescartar={descartarRascunho}/>;
 
-  const cloneQ=q=>{const d=q.data;setCl({name:"",phone:"",address:"",city:"",cpf:"",rg:"",email:"",birthday:""});setPool(d.pool);setItems(filtroNoClone(d.items.map(i=>({...i,id:Date.now()+Math.random()}))));setG(d.guar);setCI(d.ci);setPay(d.pay);setTO(d.totOv);setVT(d.vinilT);setST2(d.svcType);const now=new Date();setPN(String(now.getMonth()+1).padStart(2,"0")+"/"+now.getFullYear());setPF(d.poolFmt);setMO(d.mo);setGM(d.gM);setED(d.execDays);setSt(d.stamp||"");setSpa(d.spa||{on:false,length:"2",width:"2",depth:"0.8",side:"top"});setSpaType(d.spaType||{redondo:false,quadrado:true});setWM(d.wMode||"regular");setWalls(d.walls||[]);setExtras(d.extras||[]);setDisps(d.disps||DISPS_PADRAO);setCustomPos(d.customPos||{});setIncludePlanta(d.includePlanta!==undefined?d.includePlanta:true);setIncludeIso(d.includeIso!==undefined?d.includeIso:true);setIsoView(d.isoView||false);setInvertSide(d.invertSide||false);setFlipH(!!d.flipH);setFlipV(!!d.flipV);setDevHeights(d.devHeights||{retorno:"",hidro:"",drenoQuente:"",retornoQuente:""});setRaloQuenteParede(!!d.raloQuenteParede);setDesenho(d.desenho||null);setMantaAproveita(!!d.mantaAproveita);setMaterialPdf(typeof d.materialPdf==="boolean"?d.materialPdf:null);setShowFormaEd(false);setEditingId(null);setAvisoPreco(null);setTab("cliente");setFbMsg("Orçamento clonado! Preencha os dados do cliente.");setTimeout(()=>setFbMsg(""),3000)};
+  const cloneQ=q=>{const d=q.data;const copia=filtroNoClone(d.items.map(i=>({...i,id:Date.now()+Math.random()})));const nv=d.svcType==="construcao"&&!d.sistemas?paraPadrao(copia,d.disps,0,CAT):{items:copia,disps:d.disps||DISPS_PADRAO,sistemas:d.sistemas||null};setCl({name:"",phone:"",address:"",city:"",cpf:"",rg:"",email:"",birthday:""});setPool(d.pool);setItems(nv.items);setG(d.guar);setCI(d.ci);setPay(d.pay);setTO(d.totOv);setVT(d.vinilT);setST2(d.svcType);const now=new Date();setPN(String(now.getMonth()+1).padStart(2,"0")+"/"+now.getFullYear());setPF(d.poolFmt);setMO(d.mo);setGM(d.gM);setED(d.execDays);setSt(d.stamp||"");setSpa(d.spa||{on:false,length:"2",width:"2",depth:"0.8",side:"top"});setSpaType(d.spaType||{redondo:false,quadrado:true});setWM(d.wMode||"regular");setWalls(d.walls||[]);setExtras(d.extras||[]);setDisps(nv.disps);setSistemas(nv.sistemas);setCustomPos(d.customPos||{});setIncludePlanta(d.includePlanta!==undefined?d.includePlanta:true);setIncludeIso(d.includeIso!==undefined?d.includeIso:true);setIsoView(d.isoView||false);setInvertSide(d.invertSide||false);setFlipH(!!d.flipH);setFlipV(!!d.flipV);setDevHeights(d.devHeights||{retorno:"",hidro:"",drenoQuente:"",retornoQuente:""});setRaloQuenteParede(!!d.raloQuenteParede);setDesenho(d.desenho||null);setMantaAproveita(!!d.mantaAproveita);setMaterialPdf(typeof d.materialPdf==="boolean"?d.materialPdf:null);setShowFormaEd(false);setEditingId(null);setAvisoPreco(null);setTab("cliente");setFbMsg(nv.sistemas&&!d.sistemas?"Clonado no padrão novo: confira as bombas em Custos.":"Orçamento clonado! Preencha os dados do cliente.");setTimeout(()=>setFbMsg(""),3000)};
   // Excluir apaga do aparelho E da nuvem, sem lixeira. O 🗑 fica colado no
   // "Clonar" e, no celular, um toque errado perdia o orçamento do cliente para
   // sempre — era a única ação destrutiva do sistema sem pergunta (zerar o
@@ -3372,7 +3427,7 @@ export default function App(){
 
         {/* Service type */}
         <div style={{padding:"12px 12px 8px",display:"flex",flexDirection:"column",gap:"4px"}}>
-          {SVC.map(sv=><button key={sv.id} onClick={()=>{setST2(sv.id);setPay(p=>({...p,...parcDe(sv.id)}));setItems(aplicarItensVinil(mkItems(sv.id),!!vinilOpt(vinilT).armada,vinilT));setG(mkG(sv.id));setCI(mkCI(sv.id));setED(sv.id==="construcao"?"60 a 90":sv.id==="reforma"?"30 a 45":"15 a 20");setEditingId(null);setAvisoPreco(null);setSidebarOpen(false);}} style={{padding:"8px 12px",borderRadius:"6px",border:"none",background:svcType===sv.id?"rgba(45,212,191,.13)":"transparent",color:svcType===sv.id?aguaBright:"rgba(255,255,255,.75)",fontSize:"11.5px",fontWeight:svcType===sv.id?"700":"400",fontFamily:"inherit",cursor:"pointer",textAlign:"left",display:"flex",alignItems:"center",gap:"8px"}}><sv.lucide size={14}/> {sv.label}</button>)}
+          {SVC.map(sv=><button key={sv.id} onClick={()=>{setST2(sv.id);setPay(p=>({...p,...parcDe(sv.id)}));setItems(aplicarItensVinil(mkItems(sv.id),!!vinilOpt(vinilT).armada,vinilT));setG(mkG(sv.id));setCI(mkCI(sv.id));setSistemas(sv.id==="construcao"?SIS_PADRAO:null);setDisps(sv.id==="construcao"?DISPS_OBRA:DISPS_PADRAO);setED(sv.id==="construcao"?"60 a 90":sv.id==="reforma"?"30 a 45":"15 a 20");setEditingId(null);setAvisoPreco(null);setSidebarOpen(false);}} style={{padding:"8px 12px",borderRadius:"6px",border:"none",background:svcType===sv.id?"rgba(45,212,191,.13)":"transparent",color:svcType===sv.id?aguaBright:"rgba(255,255,255,.75)",fontSize:"11.5px",fontWeight:svcType===sv.id?"700":"400",fontFamily:"inherit",cursor:"pointer",textAlign:"left",display:"flex",alignItems:"center",gap:"8px"}}><sv.lucide size={14}/> {sv.label}</button>)}
         </div>
 
         {/* Nav items */}
@@ -4023,31 +4078,34 @@ export default function App(){
           <div style={{marginTop:"14px",background:t.sectionBg,borderRadius:"8px",padding:"12px",border:"1px solid "+t.cardBorder}}>
             <div style={{fontSize:"11px",fontWeight:"700",color:blue,marginBottom:"10px"}}>PLANTA HIDRAULICA</div>
             <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:"6px",marginBottom:"12px"}}>
-              {[["retorno","Retorno","#ef4444"],["aspiracao","Aspiracao","#ec4899"],["dreno","Dreno Fundo","#8b5cf6"],["skimmer","Skimmer","#f59e0b"],["refletor","LED","#f97316"],["nivelador","Nivelador","#06b6d4"],["hidro","Hidro","#14b8a6"],["drenoQuente","Ralo Fundo Á. Quente","#7f1d1d"],["retornoQuente","Retorno Á. Quente","#e11d48"]].map(([k,lb,cor])=><div key={k} style={{display:"flex",alignItems:"center",gap:"4px",background:t.card,padding:"5px 8px",borderRadius:"6px",border:"1px solid "+t.cardBorder}}>
+              {[["retorno","Retorno","#ef4444"],["aspiracao","Aspiracao","#ec4899"],["dreno","Dreno Fundo","#8b5cf6"],["skimmer","Skimmer","#f59e0b"],["refletor","LED","#f97316"],["nivelador","Nivelador","#06b6d4"],["hidro","Hidro","#14b8a6"],["drenoQuente","Ralo Fundo Á. Quente","#7f1d1d"],["retornoQuente","Retorno Á. Quente","#e11d48"],["cascata","Cascata","#65a30d"]].filter(([k])=>!sistemas||k!=="drenoQuente").map(([k,lb,cor])=><div key={k} style={{display:"flex",alignItems:"center",gap:"4px",background:t.card,padding:"5px 8px",borderRadius:"6px",border:"1px solid "+t.cardBorder}}>
                 <div style={{width:"8px",height:"4px",borderRadius:"1px",background:cor}}/>
                 <span style={{fontSize:"8px",fontWeight:"600",color:t.text,flex:1}}>{lb}</span>
-                <button onClick={()=>{setDisps(p=>({...p,[k]:Math.max(0,p[k]-1)}));setCustomPos(p=>semPosicoesDe(p,k))}} style={{width:"16px",height:"16px",borderRadius:"3px",border:"none",background:"#fee2e2",color:"#dc2626",fontSize:"10px",cursor:"pointer",fontWeight:"700"}}>-</button>
-                <span style={{fontSize:"10px",fontWeight:"800",color:t.text,minWidth:"14px",textAlign:"center"}}>{disps[k]}</span>
-                <button onClick={()=>{setDisps(p=>({...p,[k]:p[k]+1}));setCustomPos(p=>semPosicoesDe(p,k))}} style={{width:"16px",height:"16px",borderRadius:"3px",border:"none",background:"#dcfce7",color:"#16a34a",fontSize:"10px",cursor:"pointer",fontWeight:"700"}}>+</button>
+                <button onClick={()=>{setDisps(p=>({...p,[k]:Math.max(0,(p[k]||0)-1)}));setCustomPos(p=>semPosicoesDe(p,k))}} style={{width:"16px",height:"16px",borderRadius:"3px",border:"none",background:"#fee2e2",color:"#dc2626",fontSize:"10px",cursor:"pointer",fontWeight:"700"}}>-</button>
+                <span style={{fontSize:"10px",fontWeight:"800",color:t.text,minWidth:"14px",textAlign:"center"}}>{disps[k]||0}</span>
+                <button onClick={()=>{setDisps(p=>({...p,[k]:(p[k]||0)+1}));setCustomPos(p=>semPosicoesDe(p,k))}} style={{width:"16px",height:"16px",borderRadius:"3px",border:"none",background:"#dcfce7",color:"#16a34a",fontSize:"10px",cursor:"pointer",fontWeight:"700"}}>+</button>
               </div>)}
             </div>
-            <PlantaView pool={poolV} spa={spa} disps={disps} customPos={customPos} setCustomPos={setCustomPos} dragging={dragging} setDragging={setDragging} dark={dark} poolFmt={poolFmt} ar={ar} autoPositions={autoPositions} blue={blue} t={t} tubeOffsets={tubeOffsets} setTubeOffsets={setTubeOffsets} invertSide={invertSide} wMode={wMode} walls={walls} spaType={spaTypeV} desenho={desenhoV} flipH={flipH} flipV={flipV} ladoPrainha={ladoPrainha} raloQuenteParede={raloQuenteParede} devHeights={devHeights}/>
+            {sistemas&&<PainelSistemas disps={disps} sistemas={sistemas} setSistemas={setSistemas} area={areaAgua} dark={dark} t={t}/>}
+            <PlantaView dn={dnTubos} pool={poolV} spa={spa} disps={disps} customPos={customPos} setCustomPos={setCustomPos} dragging={dragging} setDragging={setDragging} dark={dark} poolFmt={poolFmt} ar={ar} autoPositions={autoPositions} blue={blue} t={t} tubeOffsets={tubeOffsets} setTubeOffsets={setTubeOffsets} invertSide={invertSide} wMode={wMode} walls={walls} spaType={spaTypeV} desenho={desenhoV} flipH={flipH} flipV={flipV} ladoPrainha={ladoPrainha} raloQuenteParede={raloQuenteParede} devHeights={devHeights}/>
           </div>
         </Card>}
 
         {/* ITENS */}
         {tab==="itens"&&<Card t={t}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"12px",flexWrap:"wrap",gap:"6px"}}><ST icon="🛒">Custos</ST><div style={{display:"flex",gap:"5px",alignItems:"center"}}><span style={{fontSize:"9px",color:t.textSec,fontWeight:"600"}}>Margem:</span><input value={gM} onChange={e=>setGM(parseFloat(e.target.value)||0)} style={{width:"38px",padding:"3px",border:`1px solid ${t.cardBorder}`,borderRadius:"4px",textAlign:"center",fontSize:"11px",fontWeight:"700"}}/><span style={{fontSize:"9px",color:t.text}}>%</span><Btn onClick={apM} style={{fontSize:"9px",padding:"3px 6px"}}>Aplicar</Btn></div></div>
           <div style={{display:"grid",gridTemplateColumns:"24px 1fr 50px 68px 44px 78px 24px",gap:"3px",padding:"4px 0",borderBottom:"2px solid #e2e8f0",fontSize:"7.5px",fontWeight:"700",color:t.textSec,textTransform:"uppercase"}}><div/><div>Item</div><div>Qtd</div><div>R$/un</div><div>%</div><div>Total</div><div/></div>
-          {items.map(it=>{const eQ=effQ(it);const sell=(it.c||0)*(1+(it.m||0)/100);const lt=eQ*sell;const unLabel=it.un==="m²"?"m²":it.un==="chao"?"chão":it.un==="ml"?"ml":it.un==="solda"?"m solda":"un";const unBg=it.un==="m²"?"#dbeafe":it.un==="chao"?"#d1fae5":it.un==="ml"?"#fef3c7":it.un==="solda"?"#fde8d7":"";const unColor=it.un==="m²"?"#1e40af":it.un==="chao"?"#065f46":it.un==="ml"?"#92400e":it.un==="solda"?"#b45309":"";return(
-            <div key={it.id} style={{display:"grid",gridTemplateColumns:"24px 1fr 50px 68px 44px 78px 24px",gap:"3px",padding:"4px 0",borderBottom:`1px solid ${t.cardBorder}`,alignItems:"center",opacity:it.on?1:.35}}>
+          {svcType==="construcao"&&!sistemas&&<div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:"8px",margin:"8px 0",padding:"8px 10px",borderRadius:"6px",border:"1px solid #f59e0b",background:"#fffbeb",color:"#78350f",fontSize:"10.5px",lineHeight:1.45}}><span style={{flex:"1 1 260px"}}>Este orçamento é do modelo antigo. No padrão novo, cada sistema sai com bomba e ralos próprios, e os custos acompanham a planta.</span><button onClick={passarParaPadrao} style={{padding:"6px 12px",borderRadius:"6px",border:"none",background:"#b45309",color:"#fff",fontSize:"10.5px",fontWeight:"700",cursor:"pointer"}}>Passar para o padrão</button></div>}
+          {items.map((it,ix)=>{const tituloG=it.g&&it.g!==items.slice(0,ix).reverse().find(z=>z.g)?.g?it.g:"";const eQ=effQ(it);const sell=(it.c||0)*(1+(it.m||0)/100);const lt=eQ*sell;const unLabel=it.un==="m²"?"m²":it.un==="chao"?"chão":it.un==="ml"?"ml":it.un==="solda"?"m solda":"un";const unBg=it.un==="m²"?"#dbeafe":it.un==="chao"?"#d1fae5":it.un==="ml"?"#fef3c7":it.un==="solda"?"#fde8d7":"";const unColor=it.un==="m²"?"#1e40af":it.un==="chao"?"#065f46":it.un==="ml"?"#92400e":it.un==="solda"?"#b45309":"";return(
+            <React.Fragment key={it.id}>{tituloG&&<div style={{fontSize:"9.5px",fontWeight:"700",color:t.textSec,padding:"11px 0 3px"}}>{tituloG}</div>}
+            <div style={{display:"grid",gridTemplateColumns:"24px 1fr 50px 68px 44px 78px 24px",gap:"3px",padding:"4px 0",borderBottom:`1px solid ${t.cardBorder}`,alignItems:"center",opacity:it.on?1:.35}}>
               <button onClick={()=>ti(it.id)} style={{width:"16px",height:"16px",borderRadius:"3px",border:`2px solid ${it.on?blue:"#cbd5e1"}`,background:it.on?blue:"#fff",color:"#fff",fontSize:"9px",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>{it.on?"✓":""}</button>
               <div><input value={it.n} onChange={e=>ui(it.id,"n",e.target.value)} style={{border:"none",fontSize:"11px",fontWeight:"600",width:"100%",outline:"none",background:"transparent",color:t.text}}/><div style={{display:"flex",alignItems:"center",gap:"4px"}}><input value={it.nt||""} onChange={e=>ui(it.id,"nt",e.target.value)} placeholder="obs" style={{border:"none",fontSize:"9px",color:t.textMuted,width:"calc(100% - 35px)",outline:"none",fontStyle:"italic",background:"transparent"}}/>{it.un!=="un"&&<span style={{fontSize:"7px",background:unBg,color:unColor,padding:"1px 4px",borderRadius:"3px",fontWeight:"700",whiteSpace:"nowrap"}}>{unLabel}</span>}</div>{avFiltro?.id===it.id&&<div style={{fontSize:"9px",lineHeight:1.35,marginTop:"1px",color:corFiltro}}>{avFiltro.texto}{avFiltro.tipo==="trocar"&&<button onClick={()=>setItems(p=>p.map(i=>i.id===it.id?usarConjunto(i,filtragem,CAT):i))} style={{marginLeft:"5px",padding:"1px 7px",border:`1px solid ${corFiltro}`,borderRadius:"4px",background:"transparent",color:corFiltro,fontSize:"9px",fontWeight:"700",cursor:"pointer"}}>Usar</button>}</div>}</div>
               {it.un==="un"?<input value={it.q} onChange={e=>ui(it.id,"q",parseInt(e.target.value)||0)} style={{width:"100%",padding:"2px",border:`1px solid ${t.cardBorder}`,borderRadius:"3px",textAlign:"center",fontSize:"10px",background:t.inputBg,color:t.text}}/>:<div style={{fontSize:"9px",color:blue,fontWeight:"700",textAlign:"center"}}>{eQ.toFixed(1)}</div>}
               <input value={it.c} onChange={e=>ui(it.id,"c",parseFloat(e.target.value)||0)} type="number" step="0.01" style={{width:"100%",padding:"2px",border:`1px solid ${t.cardBorder}`,borderRadius:"3px",textAlign:"right",fontSize:"10px",background:t.inputBg,color:t.text}}/>
               <div style={{display:"flex",alignItems:"center"}}><input value={it.m} onChange={e=>ui(it.id,"m",parseFloat(e.target.value)||0)} style={{width:"28px",padding:"2px",border:`1px solid ${t.cardBorder}`,borderRadius:"3px",textAlign:"center",fontSize:"10px",background:t.inputBg,color:t.text}}/><span style={{fontSize:"8px",color:t.textMuted}}>%</span></div>
               <div style={{fontSize:"10px",fontWeight:"600",color:blue,textAlign:"right"}}>{fmt(lt)}</div>
-              <button onClick={()=>ri(it.id)} style={{background:"none",border:"none",color:"#ef4444",cursor:"pointer",fontSize:"11px"}}>✕</button>
-            </div>
+              {sistemas&&it.pl?<span/>:<button onClick={()=>ri(it.id)} style={{background:"none",border:"none",color:"#ef4444",cursor:"pointer",fontSize:"11px"}}>✕</button>}
+            </div></React.Fragment>
           )})}
           <div style={{display:"flex",gap:"5px",marginTop:"10px"}}><Btn onClick={()=>setCatO(!catO)} style={{background:blue,color:"#fff",border:"none"}}>📦 Catálogo</Btn><Btn onClick={addM}>+ Manual</Btn></div>
           {catO&&<div style={{marginTop:"10px",background:t.sectionBg,borderRadius:"8px",padding:"10px",border:`1px solid ${t.cardBorder}`}}><input value={catQ} onChange={e=>setCatQ(e.target.value)} placeholder="Buscar..." style={{width:"100%",padding:"6px 8px",border:"1.5px solid #e2e8f0",borderRadius:"5px",fontSize:"11px",marginBottom:"8px",outline:"none",background:t.inputBg,color:t.text}}/><div style={{maxHeight:"200px",overflow:"auto"}}>{CAT.filter(p=>!catQ||p.n.toLowerCase().includes(catQ.toLowerCase())||p.c.toLowerCase().includes(catQ.toLowerCase())).map(p=><div key={p.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"4px 6px",background:t.card,borderRadius:"4px",border:`1px solid ${t.cardBorder}`,marginBottom:"2px"}}><div><span style={{fontSize:"7px",background:t.stampBg,color:blue,padding:"1px 4px",borderRadius:"3px",fontWeight:"600",marginRight:"3px"}}>{p.c}</span><span onClick={()=>{const nn=prompt("Editar nome:",p.n);if(nn&&nn!==p.n){const idx=CAT.findIndex(x=>x.id===p.id);if(idx>=0)CAT[idx].n=nn;setFbMsg("Nome editado (temporario)");setTimeout(()=>setFbMsg(""),2000)}}} style={{fontSize:"11px",fontWeight:"600",color:t.text,cursor:"pointer"}} title="Clique para editar">{p.n}</span>{p.un!=="un"&&<span style={{fontSize:"7px",background:p.un==="m²"?"#dbeafe":"#fef3c7",color:p.un==="m²"?"#1e40af":"#92400e",padding:"1px 4px",borderRadius:"3px",fontWeight:"700",marginLeft:"4px"}}>/{p.un}</span>}<div style={{fontSize:"9px",color:t.textMuted}}>{p.s}</div></div><div style={{display:"flex",alignItems:"center",gap:"5px"}}><span style={{fontSize:"11px",fontWeight:"700",color:blue}}>{fmt(p.p)}{p.un!=="un"?"/"+p.un:""}</span><Btn onClick={()=>addC(p)} style={{fontSize:"9px",padding:"2px 5px",background:blue,color:"#fff",border:"none"}}>+</Btn></div></div>)}</div></div>}
@@ -5106,7 +5164,7 @@ export default function App(){
           </>}
 
           {stkTab==="estoque"&&<>
-            <div style={{display:"flex",gap:"3px",marginBottom:"8px",flexWrap:"wrap"}}>{["todos","Vinil 0,7mm","Vinil 0,8mm","Mantas","Perfis","Filtros","Dispositivos","Skimmers","Iluminação","Hidraulica","Acessorios Vinil","Lona Aquatica","Equipamentos"].map(c=><button key={c} onClick={()=>setStkCat(c)} style={{padding:"3px 7px",borderRadius:"5px",border:"none",background:stkCat===c?blue:"#f1f5f9",color:stkCat===c?"#fff":"#666",fontSize:"8px",fontWeight:"600",cursor:"pointer"}}>{c==="todos"?"Todos":c}</button>)}</div>
+            <div style={{display:"flex",gap:"3px",marginBottom:"8px",flexWrap:"wrap"}}>{["todos","Vinil 0,7mm","Vinil 0,8mm","Mantas","Perfis","Filtros","Bombas","Dispositivos","Skimmers","Iluminação","Hidraulica","Acessorios Vinil","Lona Aquatica","Equipamentos"].map(c=><button key={c} onClick={()=>setStkCat(c)} style={{padding:"3px 7px",borderRadius:"5px",border:"none",background:stkCat===c?blue:"#f1f5f9",color:stkCat===c?"#fff":"#666",fontSize:"8px",fontWeight:"600",cursor:"pointer"}}>{c==="todos"?"Todos":c}</button>)}</div>
             <input value={stkFilter} onChange={e=>setStkF(e.target.value)} placeholder="Buscar produto..." style={{width:"100%",padding:"6px 10px",border:`1.5px solid ${t.cardBorder}`,borderRadius:"6px",fontSize:"11px",marginBottom:"10px",background:t.inputBg,color:t.text,outline:"none"}}/>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"6px",flexWrap:"wrap",gap:"4px"}}>
               <div style={{fontSize:"9px",color:t.textMuted}}>{Object.values(stk).filter(s=>s.qty>0).length} itens em estoque</div>
@@ -5215,14 +5273,15 @@ export default function App(){
             </div>
           </div>
           <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:"5px",marginBottom:"10px"}}>
-            {[["retorno","Retorno","#3b82f6"],["aspiracao","Asp.","#ec4899"],["dreno","Dreno","#8b5cf6"],["skimmer","Skim.","#f97316"],["refletor","LED","#eab308"],["nivelador","Niv.","#06b6d4"],["hidro","Hidro","#10b981"],["drenoQuente","Ralo Quente","#7f1d1d"],["retornoQuente","Ret. Quente","#e11d48"]].map(([k,lb,cor])=><div key={k} style={{display:"flex",alignItems:"center",gap:"3px",background:t.card,padding:"4px 6px",borderRadius:"5px",border:"1px solid "+t.cardBorder}}>
+            {[["retorno","Retorno","#3b82f6"],["aspiracao","Asp.","#ec4899"],["dreno","Dreno","#8b5cf6"],["skimmer","Skim.","#f97316"],["refletor","LED","#eab308"],["nivelador","Niv.","#06b6d4"],["hidro","Hidro","#10b981"],["drenoQuente","Ralo Quente","#7f1d1d"],["retornoQuente","Ret. Quente","#e11d48"],["cascata","Cascata","#65a30d"]].filter(([k])=>!sistemas||k!=="drenoQuente").map(([k,lb,cor])=><div key={k} style={{display:"flex",alignItems:"center",gap:"3px",background:t.card,padding:"4px 6px",borderRadius:"5px",border:"1px solid "+t.cardBorder}}>
               <div style={{width:"6px",height:"3px",background:cor,borderRadius:"2px"}}/>
               <span style={{fontSize:"7px",fontWeight:"600",color:t.text,flex:1}}>{lb}</span>
-              <button onClick={()=>{setDisps(p=>({...p,[k]:Math.max(0,p[k]-1)}));setCustomPos(p=>semPosicoesDe(p,k))}} style={{width:"14px",height:"14px",borderRadius:"3px",border:"none",background:"#fee2e2",color:"#dc2626",fontSize:"9px",cursor:"pointer",fontWeight:"700"}}>-</button>
-              <span style={{fontSize:"9px",fontWeight:"800",color:t.text,minWidth:"12px",textAlign:"center"}}>{disps[k]}</span>
-              <button onClick={()=>{setDisps(p=>({...p,[k]:p[k]+1}));setCustomPos(p=>semPosicoesDe(p,k))}} style={{width:"14px",height:"14px",borderRadius:"3px",border:"none",background:"#dcfce7",color:"#16a34a",fontSize:"9px",cursor:"pointer",fontWeight:"700"}}>+</button>
+              <button onClick={()=>{setDisps(p=>({...p,[k]:Math.max(0,(p[k]||0)-1)}));setCustomPos(p=>semPosicoesDe(p,k))}} style={{width:"14px",height:"14px",borderRadius:"3px",border:"none",background:"#fee2e2",color:"#dc2626",fontSize:"9px",cursor:"pointer",fontWeight:"700"}}>-</button>
+              <span style={{fontSize:"9px",fontWeight:"800",color:t.text,minWidth:"12px",textAlign:"center"}}>{disps[k]||0}</span>
+              <button onClick={()=>{setDisps(p=>({...p,[k]:(p[k]||0)+1}));setCustomPos(p=>semPosicoesDe(p,k))}} style={{width:"14px",height:"14px",borderRadius:"3px",border:"none",background:"#dcfce7",color:"#16a34a",fontSize:"9px",cursor:"pointer",fontWeight:"700"}}>+</button>
             </div>)}
           </div>
+          {sistemas&&<PainelSistemas disps={disps} sistemas={sistemas} setSistemas={setSistemas} area={areaAgua} dark={dark} t={t}/>}
           {/* Alturas configuráveis: Retorno e Hidro */}
           {(disps.retorno>0||disps.hidro>0)&&<div style={{display:"flex",gap:"8px",marginBottom:"10px",flexWrap:"wrap",alignItems:"center"}}>
             <span style={{fontSize:"9px",fontWeight:"700",color:t.textSec}}>Altura dos bicos (m):</span>
@@ -5278,8 +5337,8 @@ export default function App(){
           {show3D
             ?<ChunkBoundary fallback={<div style={{height:"440px",display:"flex",alignItems:"center",justifyContent:"center",textAlign:"center",padding:"0 20px",color:t.textMuted,fontSize:"12px",background:t.sectionBg,borderRadius:"12px"}}>Não deu para carregar a visualização 3D. Atualize a página — seu orçamento está salvo.</div>}><Suspense fallback={<div style={{height:"440px",display:"flex",alignItems:"center",justifyContent:"center",color:t.textMuted,fontSize:"12px",background:t.sectionBg,borderRadius:"12px"}}>Carregando visualização 3D...</div>}><Pool3DView pool={poolV} spa={spa} disps={disps} customPos={customPos} poolFmt={poolFmt} autoPositions={autoPositions} invertSide={invertSide} dark={dark} devHeights={devHeights} stamp={stamp} spaType={spaTypeV} extras={extras} desenho={desenhoV} flipH={flipH} flipV={flipV} ladoPrainha={ladoPrainha} raloQuenteParede={raloQuenteParede}/></Suspense></ChunkBoundary>
             :isoView
-              ?<IsometricView ref={isoRef} pool={poolV} spa={spa} disps={disps} dark={dark} t={t} poolFmt={poolFmt} clientName={client.name} autoPositions={autoPositions} customPos={customPos} invertSide={invertSide} devHeights={devHeights} stamp={stamp} spaType={spaTypeV} extras={extras} desenho={desenhoV} flipH={flipH} flipV={flipV} ladoPrainha={ladoPrainha} raloQuenteParede={raloQuenteParede}/>
-              :<PlantaView pool={poolV} spa={spa} disps={disps} customPos={customPos} setCustomPos={setCustomPos} dragging={dragging} setDragging={setDragging} dark={dark} poolFmt={poolFmt} ar={ar} autoPositions={autoPositions} blue={blue} t={t} tubeOffsets={tubeOffsets} setTubeOffsets={setTubeOffsets} invertSide={invertSide} wMode={wMode} walls={walls} stamp={stamp} spaType={spaTypeV} extras={extras} desenho={desenhoV} flipH={flipH} flipV={flipV} ladoPrainha={ladoPrainha} raloQuenteParede={raloQuenteParede} devHeights={devHeights}/>}
+              ?<IsometricView ref={isoRef} dn={dnTubos} pool={poolV} spa={spa} disps={disps} dark={dark} t={t} poolFmt={poolFmt} clientName={client.name} autoPositions={autoPositions} customPos={customPos} invertSide={invertSide} devHeights={devHeights} stamp={stamp} spaType={spaTypeV} extras={extras} desenho={desenhoV} flipH={flipH} flipV={flipV} ladoPrainha={ladoPrainha} raloQuenteParede={raloQuenteParede}/>
+              :<PlantaView dn={dnTubos} pool={poolV} spa={spa} disps={disps} customPos={customPos} setCustomPos={setCustomPos} dragging={dragging} setDragging={setDragging} dark={dark} poolFmt={poolFmt} ar={ar} autoPositions={autoPositions} blue={blue} t={t} tubeOffsets={tubeOffsets} setTubeOffsets={setTubeOffsets} invertSide={invertSide} wMode={wMode} walls={walls} stamp={stamp} spaType={spaTypeV} extras={extras} desenho={desenhoV} flipH={flipH} flipV={flipV} ladoPrainha={ladoPrainha} raloQuenteParede={raloQuenteParede} devHeights={devHeights}/>}
         </Card>}
 
         {/* CONTRATOS */}

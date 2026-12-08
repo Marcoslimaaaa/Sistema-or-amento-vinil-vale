@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { CONJUNTOS, filtragemDaPiscina, usarConjunto, aplicarFiltroAuto, editarItem, filtroNoClone, avisoDoFiltro } from "../filtragem.js";
 import { calcA } from "../areas.js";
+import { itensObra } from "../../data/itensObra.js";
 
 let ok = 0, total = 0;
 const eq = (nome, real, esperado) => {
@@ -87,10 +88,10 @@ for (const c of CONJUNTOS) {
   const m = app.match(new RegExp(`\\{id:"${c.id}",c:"Filtros",n:"Filtro Império ${c.modelo}",s:"([^"]+)",p:([\\d.]+)`));
   eq(`${c.modelo}: CV e m³ iguais aos do catálogo`, m && m[1].replace("1.0CV", "1CV"), `${c.cv}CV,${c.ate}m³`);
 }
-const padrao = [...app.matchAll(/\{id:4,n:"([^"]+)",q:1,c:([\d.]+),m:0,nt:"([^"]+)",on:true,un:"un",auto:"filtro",conj:"(\w+)"\}/g)];
-const precoIp60 = app.match(/\{id:"ip60"[^}]*?p:([\d.]+)/)?.[1];
-eq("construção e reforma nascem com o filtro no automático", padrao.length, 2);
-eq("preço do padrão é o do catálogo", padrao.every((m) => m[2] === precoIp60 && m[4] === "ip60"), true);
+const reforma = app.match(/\{id:4,n:"[^"]+",q:1,c:([\d.]+),m:0,nt:"[^"]+",on:true,un:"un",auto:"filtro",conj:"ip60"\}/);
+const obra = itensObra().find((i) => i.auto === "filtro");
+const precoIp60 = Number(app.match(/\{id:"ip60"[^}]*?p:([\d.]+)/)?.[1]);
+eq("construção e reforma nascem com o IP60 no automático, no preço do catálogo", [obra.conj, obra.c, Number(reforma?.[1])], ["ip60", precoIp60, precoIp60]);
 
 console.log(`\n${ok}/${total} casos`);
 process.exit(ok === total ? 0 : 1);

@@ -95,3 +95,20 @@ export function bicosSpaNorm(caixa, qtd, prefixo = "hid_", rotulo = "H", tipo = 
   }
   return pos;
 }
+
+// Par de ralos da hidro no FUNDO do spa, ao longo do lado maior, com 1,50 m entre
+// eles quando cabe (curso 9.1 [06:46]).
+export function ralosSpaNorm(caixa, qtd, L, W) {
+  const pos = {};
+  if (!caixa || qtd <= 0) return pos;
+  const cx = caixa.du * L, cy = caixa.dv * W, deitado = cx >= cy, lado = Math.max(cx, cy);
+  const passo = qtd > 1 ? Math.min(1.5, (lado - 0.5) / (qtd - 1)) : 0;
+  for (let i = 0; i < qtd; i++) {
+    const f = 0.5 + ((i - (qtd - 1) / 2) * passo) / lado;
+    pos["drh_" + i] = {
+      x: caixa.u0 + caixa.du * (deitado ? f : 0.5), y: caixa.v0 + caixa.dv * (deitado ? 0.5 : f),
+      label: "RH" + (i + 1), type: "drenoHidro", floor: true, noSpa: true, ...(caixa.prof ? { profRef: caixa.prof } : {}),
+    };
+  }
+  return pos;
+}

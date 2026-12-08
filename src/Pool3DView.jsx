@@ -21,12 +21,16 @@ const C = {
   hidro:     '#10b981',
   drenoQuente:   '#7f1d1d',
   retornoQuente: '#e11d48',
+  drenoHidro:    '#059669',
+  cascata:       '#65a30d',
+  drenoCascata:  '#a16207',
 };
 const ALTURA_QUENTE = 0.30; // aquecimento: 30 cm acima do chão da piscina
 
 function devZ(type, isFloor, D, devHeights) {
   if (isFloor) return 0;
-  if (type === 'skimmer')   return D;
+  if (type === 'skimmer' || type === 'cascata') return D;
+  if (type === 'drenoCascata') return Math.min(ALTURA_QUENTE, D);
   if (type === 'nivelador') return D * 0.88;
   if (type === 'refletor')  return D * 0.5;
   if (type === 'aspiracao') return D * 0.5;
@@ -46,7 +50,7 @@ function buildScene(allPos, L, W, D, invertSide, customPos, devHeights) {
   const lo = 0.32;
   const pZ = Math.max(0, D - 0.30); // height for floor-drain runs
 
-  const sysOrder = ['retorno', 'hidro', 'dreno', 'aspiracao', 'skimmer', 'nivelador', 'refletor', 'drenoQuente', 'retornoQuente'];
+  const sysOrder = ['retorno', 'hidro', 'dreno', 'aspiracao', 'skimmer', 'nivelador', 'refletor', 'drenoQuente', 'retornoQuente', 'drenoHidro', 'cascata', 'drenoCascata'];
 
   const casaFrac = customPos?.casa || (invertSide ? { x: -0.15, y: 0.5 } : { x: 1.12, y: 0.5 });
   const cmX0   = casaFrac.x * L;
@@ -64,11 +68,14 @@ function buildScene(allPos, L, W, D, invertSide, customPos, devHeights) {
   const pipes   = [];
   const toP = pts => pts.map(([rx,ry,rz]) => i2t(rx, ry, rz, L, W));
 
-  sysOrder.forEach((sysType, sysIdx) => {
+  // Mesmas faixas da isométrica (App.jsx)
+  const presentes = ['drenoHidro', 'cascata', 'drenoCascata'].some(k => byType[k]) ? sysOrder.filter(k => byType[k]) : sysOrder;
+  const passoFaixa = presentes === sysOrder ? 0.16 : Math.min(0.16, 1.1 / presentes.length);
+  sysOrder.forEach(sysType => {
     const devs = byType[sysType];
     if (!devs || devs.length === 0) return;
     const col     = C[sysType] || '#999';
-    const laneOff = lo + sysIdx * 0.16;
+    const laneOff = lo + presentes.indexOf(sysType) * passoFaixa;
 
     const exitPts = [];
 
@@ -102,9 +109,9 @@ function buildScene(allPos, L, W, D, invertSide, customPos, devHeights) {
           route = [[ix,iy,iz],[0,iy,iz],[-laneOff,iy,iz]]; exitPts.push([-laneOff,iy,iz]);
         } else if (sysType==='skimmer'||sysType==='nivelador') {
           route = [[ix,iy,iz],[L,iy,iz],[L+laneOff,iy,iz]]; exitPts.push([L+laneOff,iy,iz]);
-        } else if (sysType==='aspiracao'||sysType==='drenoQuente') {
+        } else if (sysType==='aspiracao'||sysType==='drenoQuente'||sysType==='drenoCascata') {
           route = [[ix,iy,iz],[ix,W,iz],[ix,W+laneOff,iz]]; exitPts.push([ix,W+laneOff,iz]);
-        } else if (sysType==='retornoQuente') {
+        } else if (sysType==='retornoQuente'||sysType==='cascata') {
           route = [[ix,iy,iz],[ix,0,iz],[ix,-laneOff,iz]]; exitPts.push([ix,-laneOff,iz]);
         } else if (iy < W/2) {
           route = [[ix,iy,iz],[ix,0,iz],[ix,-laneOff,iz]]; exitPts.push([ix,-laneOff,iz]);
@@ -506,7 +513,7 @@ function FreeformWater({ efetivo, L, W, D, color = '#38bdf8' }) {
 /** Dispositivos + tubulação abraçando o contorno real (mesma lógica da planta 2D). */
 function buildSceneLivre(allPos, efetivo, L, W, D, customPos, devHeights) {
   const lo = 0.32;
-  const sysOrder = ['retorno', 'hidro', 'dreno', 'aspiracao', 'skimmer', 'nivelador', 'refletor', 'drenoQuente', 'retornoQuente'];
+  const sysOrder = ['retorno', 'hidro', 'dreno', 'aspiracao', 'skimmer', 'nivelador', 'refletor', 'drenoQuente', 'retornoQuente', 'drenoHidro', 'cascata', 'drenoCascata'];
   const casaFrac = customPos?.casa || { x: 1.12, y: 0.5 };
   const cmX0 = casaFrac.x * L;
   const cmMidY = W * 0.5;
@@ -744,7 +751,9 @@ function Legend({ disps }) {
     ['dreno','Dreno','#8b5cf6'],['skimmer','Skimmer','#f97316'],
     ['refletor','Refletor','#eab308'],['nivelador','Nivelador','#06b6d4'],
     ['hidro','Hidro','#10b981'],
+    ['drenoHidro','Ralo da Hidro','#059669'],
     ['drenoQuente','Ralo Fundo Á. Quente','#7f1d1d'],['retornoQuente','Retorno Á. Quente','#e11d48'],
+    ['cascata','Cascata','#65a30d'],['drenoCascata','Ralo da Cascata','#a16207'],
   ].filter(([k]) => (disps?.[k] || 0) > 0);
 
   return (

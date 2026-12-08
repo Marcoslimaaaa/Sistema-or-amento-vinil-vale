@@ -34,17 +34,23 @@ const HORAS_CATALOGO = 8;
 /**
  * Vazão de filtração e conjunto indicado.
  *
+ * Hidro ou cascata ligadas na bomba do filtro pedem conjunto maior: "bomba mais
+ * potente na filtragem obriga filtro maior" (curso, 12.4 [01:07]).
+ *
  * @param {object} ar resultado do calcA (usa vol e chaoTot)
- * @returns {null | {volume, horas, vazao, conjunto, passou}} null quando a medida
- *   ainda não fecha; `passou` quando o volume é maior que o do maior conjunto.
+ * @param {null | {vazao, por}} demanda o que vai na bomba do filtro além da água
+ *   da piscina (motor/sistemas.js, demandaNoFiltro)
+ * @returns {null | {volume, horas, vazao, por, conjunto, passou}} null quando a
+ *   medida ainda não fecha; `passou` quando nem o maior conjunto atende.
  */
-export function filtragemDaPiscina(ar) {
+export function filtragemDaPiscina(ar, demanda = null) {
   const volume = num(ar?.vol), chao = num(ar?.chaoTot);
   if (ar?.invalido || !(volume > 0)) return null;
   const horas = chao > 0 && volume / chao < 0.6 ? 4 : 8;
-  const vazao = volume / horas;
+  const por = demanda?.vazao > volume / horas ? demanda.por : null;
+  const vazao = por ? demanda.vazao : volume / horas;
   const serve = CONJUNTOS.find((c) => vazao <= c.ate / HORAS_CATALOGO + 1e-9);
-  return { volume, horas, vazao, conjunto: serve || CONJUNTOS[CONJUNTOS.length - 1], passou: !serve };
+  return { volume, horas, vazao, por, conjunto: serve || CONJUNTOS[CONJUNTOS.length - 1], passou: !serve };
 }
 
 /**
@@ -69,13 +75,14 @@ export function aplicarFiltroAuto(items, f, catalogo) {
 }
 
 /**
- * Edição de um campo da linha. Trocar o NOME do filtro é escolher outro à mão:
- * sai do automático. Preço e observação ficam guardados para aquele modelo.
+ * Edição de um campo da linha. Trocar o NOME do filtro (ou da bomba, que segue a
+ * mesma regra) é escolher outro à mão: sai do automático. Preço e observação
+ * ficam guardados para aquele modelo.
  */
 export function editarItem(item, campo, valor) {
   const novo = { ...item, [campo]: valor };
-  if (item.auto !== "filtro") return novo;
-  if (campo === "n") { delete novo.auto; delete novo.conj; delete novo.manual; }
+  if (!item.auto) return novo;
+  if (campo === "n") { delete novo.auto; delete novo.conj; delete novo.manual; delete novo.uso; }
   else if (campo === "c" || campo === "nt") {
     novo.manual = { ...item.manual, [item.conj]: { ...item.manual?.[item.conj], [campo]: valor } };
   }
@@ -108,13 +115,15 @@ export function avisoDoFiltro(items, f) {
   const ligados = items.filter((i) => i.on && (i.auto === "filtro" || ehFiltro(i)));
   const linha = ligados.find((i) => i.auto === "filtro") || ligados[0];
   if (!linha) return null;
-  const c = f.conjunto, conta = `${br(f.volume)} m³ ÷ ${f.horas} h = ${br(f.vazao)} m³/h`;
+  const c = f.conjunto;
+  const conta = f.por ? `Com ${f.por} na bomba do filtro: ${br(f.vazao)} m³/h` : `${br(f.volume)} m³ ÷ ${f.horas} h = ${br(f.vazao)} m³/h`;
   const auto = linha.auto === "filtro", modelo = modeloImperio(linha.n);
   if (f.passou) {
     if (!auto && !modelo) return null;
-    return { id: linha.id, tipo: "passou", texto: `${conta}. Passa do ${c.modelo} (até ${c.ate} m³ em 8 h): escolha o conjunto à mão.` };
+    const saida = f.por ? `(até ${br(c.ate / HORAS_CATALOGO)} m³/h): use bomba própria.` : `(até ${c.ate} m³ em 8 h): escolha o conjunto à mão.`;
+    return { id: linha.id, tipo: "passou", texto: `${conta}. Passa do ${c.modelo} ${saida}` };
   }
-  if (auto) return { id: linha.id, tipo: "auto", texto: `Automático: ${conta}` };
+  if (auto) return { id: linha.id, tipo: f.por ? "dividido" : "auto", texto: f.por ? conta : `Automático: ${conta}` };
   if (modelo === c.modelo) return null;
   return { id: linha.id, tipo: "trocar", texto: `${conta}. Indicado: ${c.modelo} com bomba de ${c.cv} CV.` };
 }
